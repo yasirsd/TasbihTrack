@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1011 Tracker — Phase 2A Baseline Report</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --card: #fffdf9;
+      --line: #e7e5e4;
+      --brand: #9f1239;
+      --ok: #166534;
+      --ok-bg: #f0fdf4;
+      --warn: #92400e;
+      --warn-bg: #fffbeb;
+      --bad: #9f1239;
+      --bad-bg: #fff1f2;
+      --info: #1e3a5f;
+      --info-bg: #eff6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    header.hero {
+      background: linear-gradient(160deg, #1c1917 0%, #44403c 55%, #9f1239 140%);
+      color: #fafaf9;
+      padding: 40px 24px 32px;
+    }
+    header.hero .wrap, main, footer .wrap { max-width: 1080px; margin: 0 auto; }
+    header.hero h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: -0.03em; }
+    header.hero p { margin: 0; color: #e7e5e4; max-width: 46rem; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill {
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    main { padding: 28px 24px 64px; }
+    nav.toc {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+    nav.toc strong { display: block; margin-bottom: 8px; }
+    nav.toc ol { margin: 0; padding-left: 1.2rem; columns: 2; }
+    nav.toc a { color: var(--brand); text-decoration: none; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px 22px 8px;
+      margin-bottom: 18px;
+    }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; letter-spacing: -0.02em; }
+    h3 { margin: 18px 0 8px; font-size: 1.02rem; }
+    p, li { color: #292524; }
+    .muted { color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 8px; vertical-align: top; overflow-wrap: anywhere; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .tag {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .ok { background: var(--ok-bg); color: var(--ok); }
+    .partial { background: var(--warn-bg); color: var(--warn); }
+    .bad { background: var(--bad-bg); color: var(--bad); }
+    .na { background: #f5f5f4; color: #44403c; }
+    .callout {
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 0 0 16px;
+    }
+    .callout.info { background: var(--info-bg); color: var(--info); }
+    .callout.warn { background: var(--warn-bg); color: var(--warn); }
+    .callout.bad { background: var(--bad-bg); color: var(--bad); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .stat { background: #fafaf9; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .stat b { display: block; font-size: 1.2rem; }
+    .stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+    pre {
+      background: #1c1917;
+      color: #fafaf9;
+      padding: 12px 14px;
+      border-radius: 12px;
+      overflow: auto;
+    }
+    footer { padding: 0 24px 40px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 720px) {
+      nav.toc ol { columns: 1; }
+      header.hero h1 { font-size: 1.55rem; }
+    }
+    @media print {
+      body { background: #fff; }
+      section, nav.toc { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <h1>1011 Tracker — Phase 2A Baseline</h1>
+      <p>Environment verification, backup readiness, quality-gate repair, and design-only plans. Production was not migrated, pushed, or deployed. Authenticated timings were not fabricated.</p>
+      <div class="meta">
+        <span class="pill">27 December 2026</span>
+        <span class="pill">main @ 69e3575</span>
+        <span class="pill">Production matches 69e3575</span>
+        <span class="pill">Functions in iad1</span>
+        <span class="pill">Supabase region unverified</span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <nav class="toc">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#a">Confirmed environment</a></li>
+        <li><a href="#b">Production deployment</a></li>
+        <li><a href="#c">Database and backup readiness</a></li>
+        <li><a href="#d">Fixed test and validation</a></li>
+        <li><a href="#e">Authenticated performance baseline</a></li>
+        <li><a href="#f">Region configuration</a></li>
+        <li><a href="#g">Authentication optimization plan</a></li>
+        <li><a href="#h">Password recovery design</a></li>
+        <li><a href="#i">Blockers and owner decisions</a></li>
+        <li><a href="#j">Proposed next scope</a></li>
+        <li><a href="#k">Overall progress</a></li>
+      </ol>
+    </nav>
+
+    <section id="a">
+      <h2>A. Confirmed environment information</h2>
+      <div class="grid">
+        <div class="stat"><b>69e3575</b><span>Local, origin, GitHub main</span></div>
+        <div class="stat"><b>iad1</b><span>Live function region</span></div>
+        <div class="stat"><b>bom1</b><span>Edge for this client</span></div>
+        <div class="stat"><b>Unknown</b><span>Supabase DB region</span></div>
+      </div>
+      <table>
+        <thead><tr><th>Item</th><th>Finding</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Local HEAD / origin/main / GitHub main</td><td><code>69e357547435e28c765234ac5b734d0a2ddc1a53</code> — final fixes</td><td><span class="tag ok">Confirmed</span></td></tr>
+          <tr><td>Vercel production host</td><td>https://tasbih-track.vercel.app</td><td><span class="tag ok">Live</span></td></tr>
+          <tr><td>Inferred Vercel project</td><td><code>yasirsds-projects</code> / <code>tasbih-track</code> from deployment hostname</td><td><span class="tag partial">Inferred</span></td></tr>
+          <tr><td>Function region</td><td>Live <code>x-vercel-id</code> second token is <code>iad1</code>. No <code>vercel.json</code>.</td><td><span class="tag ok">Confirmed</span></td></tr>
+          <tr><td>Vercel plan</td><td>Hobby / Pro / Enterprise not visible without dashboard</td><td><span class="tag bad">Unverified</span></td></tr>
+          <tr><td>Supabase project, region, plan, migrations</td><td>No CLI, dashboard, or <code>POSTGRES_URL</code>. Region was not guessed.</td><td><span class="tag bad">Unverified</span></td></tr>
+          <tr><td>Isolated non-prod database</td><td>None on this machine. No Docker, psql, or WSL distro.</td><td><span class="tag bad">Absent</span></td></tr>
+          <tr><td>Push behaviour</td><td>GitHub shows <code>vercel[bot]</code> Production deploys on recent main commits</td><td><span class="tag partial">Likely auto-deploy</span></td></tr>
+        </tbody>
+      </table>
+      <div class="callout warn">Owner must confirm Vercel plan and Git settings, plus Supabase region, plan, backups, and applied migrations. Do not paste database URLs, passwords, or tokens into chat.</div>
+      <h3>Access gaps on this machine</h3>
+      <p>Missing: <code>.env.local</code>, Vercel CLI, Supabase CLI, <code>gh</code>, <code>psql</code>, Docker, local Postgres, WSL distro, <code>~/.vercel</code>, <code>~/.supabase</code>. Process env has no <code>POSTGRES_URL</code> or <code>SESSION_SECRET</code>.</p>
+    </section>
+
+    <section id="b">
+      <h2>B. Production deployment verification</h2>
+      <table>
+        <thead><tr><th>Check</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>GitHub deployment ID</td><td><code>6009484338</code>, status success</td></tr>
+          <tr><td>Deployed SHA</td><td><code>69e357547435e28c765234ac5b734d0a2ddc1a53</code></td></tr>
+          <tr><td>Created</td><td>2026-08-20T19:46:51Z</td></tr>
+          <tr><td>Target</td><td>https://tasbih-track-mw84doumc-yasirsds-projects.vercel.app</td></tr>
+          <tr><td>Live SW / CSS</td><td><code>1011-v5</code> and <code>/_next/static/css/7226b64bd72602b6.css</code></td></tr>
+          <tr><td>Live function region</td><td><code>bom1::iad1::…</code> on <code>/</code> and <code>/app/dashboard</code></td></tr>
+          <tr><td>Phase 2A work deployed</td><td>No. Local only.</td></tr>
+        </tbody>
+      </table>
+      <p>Production currently matches commit <code>69e3575</code>.</p>
+    </section>
+
+    <section id="c">
+      <h2>C. Database and backup readiness</h2>
+      <div class="callout warn">This project’s Supabase plan, backup list, retention, and PITR flag were not visible. Public docs: Free has no automatic backups or PITR; Pro has daily 7-day backups; PITR is a paid add-on and replaces the current database on restore.</div>
+      <h3>Existing JSON export is incomplete</h3>
+      <p>Backup version 2 exports non-deleted trackers and progress entries for one user. It omits <code>tracker_events</code>. Import deletes that user’s trackers, then reinserts trackers and entries with new IDs. Journey history is not restored. Per-user JSON is not a sufficient sole backup.</p>
+      <h3>Secure procedure</h3>
+      <ol>
+        <li>Owner records Supabase backup metadata from the dashboard.</li>
+        <li>Owner takes a private <code>pg_dump</code> of production to encrypted offline storage. Never commit dumps.</li>
+        <li>Each user may also download the in-app JSON as a secondary, incomplete copy.</li>
+        <li>Restore drills run only against an isolated non-production database.</li>
+        <li>Never restore into production as a test. Never overwrite production.</li>
+      </ol>
+      <h3>Rollback order</h3>
+      <ol>
+        <li>Bad deploy, database untouched: Vercel Instant Rollback to deployment <code>6009484338</code>.</li>
+        <li>Bad data write with platform backups: restore into a new Supabase project, verify, then cut over.</li>
+        <li>Free plan: the offline dump is the recovery source.</li>
+      </ol>
+      <p><span class="tag bad">Restore drill not run</span> — no isolated database and no authorized dump.</p>
+    </section>
+
+    <section id="d">
+      <h2>D. Fixed test and validation evidence</h2>
+      <p>Production <code>weeklyComparison</code> starts weeks on Sunday. The old test used <code>today - 8 days</code> as last week. On Sunday 27 December 2026 that date is Saturday 19 December, which is the week before last. The production calculation was left unchanged.</p>
+      <p>The test now freezes fixed local dates and covers Wednesday, Sunday, Saturday, Monday, empty last week, and IST midnight boundaries.</p>
+      <div class="grid">
+        <div class="stat"><b>242 / 242</b><span>Tests passed</span></div>
+        <div class="stat"><b>26 / 26</b><span>Test files passed</span></div>
+        <div class="stat"><b>Unchanged</b><span>Production weeklyComparison</span></div>
+      </div>
+    </section>
+
+    <section id="e">
+      <h2>E. Authenticated performance baseline</h2>
+      <div class="callout bad">Blocked. No isolated non-production database exists, and production must not be load-tested. No login, dashboard, query-count, or payload timings were invented.</div>
+      <p>Code and public-build facts that remain valid:</p>
+      <ul>
+        <li>Functions run in <code>iad1</code>; this client enters at <code>bom1</code>.</li>
+        <li><code>/app/*</code> is a client layout with a post-hydration auth gate.</li>
+        <li>Session lookup currently selects <code>password_hash</code> and writes <code>last_seen_at</code> on every <code>getCurrentUser()</code>.</li>
+        <li><code>listTrackersAction</code> returns every non-deleted tracker and entry.</li>
+        <li>This Phase 2A build: dashboard first-load JS 226 kB, history 208 kB, insights 122 kB.</li>
+      </ul>
+      <p>A later baseline needs synthetic short-history and long-history users on an isolated database, with cold and warm runs recorded separately.</p>
+    </section>
+
+    <section id="f">
+      <h2>F. Recommended region configuration</h2>
+      <div class="callout warn">Final pin waits for the confirmed Supabase region. Production region was not changed. The database will not be migrated.</div>
+      <p>Pin functions to the Vercel region that matches the database. If the database is Mumbai <code>ap-south-1</code>, pin <code>bom1</code>. If it is already <code>us-east-1</code>, functions are already colocated in <code>iad1</code>.</p>
+      <p>Hobby allows one function region; Pro allows three. <code>bom1</code> is a supported Vercel compute region. This project’s plan is unverified. A single-region pin is valid on Hobby and Pro.</p>
+      <p>Proposed file, not added in this phase:</p>
+      <pre>{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"]
+}</pre>
+      <p>Replace <code>bom1</code> after the owner confirms the DB region. Verify with the second token of <code>x-vercel-id</code>. Roll back by restoring <code>iad1</code> or using Vercel Instant Rollback.</p>
+    </section>
+
+    <section id="g">
+      <h2>G. Authentication optimization plan</h2>
+      <p>Design only. Current waterfalls: server lookup on <code>/</code>, client <code>currentUserAction</code>, then <code>requireUser()</code> on every data action. Each lookup joins sessions to users, selects <code>password_hash</code>, and writes <code>last_seen_at</code>.</p>
+      <ul>
+        <li>Request-scoped <code>cache()</code> so one request performs one session join.</li>
+        <li>Drop <code>password_hash</code> from session selects.</li>
+        <li>Throttle <code>last_seen_at</code> writes.</li>
+        <li>Add a server-side <code>/app</code> gate. Keep server-action authorization as the security boundary.</li>
+        <li>Do not put personalized HTML into the shared service-worker cache. Current navigations are cached in <code>1011-v5</code>.</li>
+        <li>Preserve IndexedDB user isolation, account-switch behaviour, and pending offline progress.</li>
+      </ul>
+    </section>
+
+    <section id="h">
+      <h2>H. Minimal password recovery design</h2>
+      <p>Design only. Existing passwords remain valid until a voluntary change or reset.</p>
+      <ol>
+        <li>Forgot Password link on sign-in.</li>
+        <li>Instructions to contact the owner privately.</li>
+        <li>Owner-only CLI issues a one-time code.</li>
+        <li>User submits username, recovery code, new password, and confirmation.</li>
+        <li>Success updates the hash, consumes the token, and revokes all sessions. User IDs and history stay the same.</li>
+      </ol>
+      <p>Tokens: 32 random bytes, HMAC storage, expiry, single use, previous tokens invalidated, generic failures, rate limits, no plaintext codes in logs. No email, SMS, or public admin dashboard.</p>
+      <p>The owner runs the issuance command on a private machine. The agent must not issue live codes. The owner must not paste codes into chat or shared logs.</p>
+    </section>
+
+    <section id="i">
+      <h2>I. Remaining blockers and owner decisions</h2>
+      <table>
+        <thead><tr><th>ID</th><th>Item</th></tr></thead>
+        <tbody>
+          <tr><td>I1</td><td>Confirm Supabase database region</td></tr>
+          <tr><td>I2</td><td>Confirm Supabase plan, backups, and PITR</td></tr>
+          <tr><td>I3</td><td>Confirm production migrations <code>0001</code>–<code>0005</code></td></tr>
+          <tr><td>I4</td><td>Confirm Vercel plan</td></tr>
+          <tr><td>I5</td><td>Provide an isolated non-production database</td></tr>
+          <tr><td>I6 / I7</td><td>Authenticated baseline and restore drill, after I5</td></tr>
+          <tr><td>I9</td><td>Confirm Git auto-deploy before any push</td></tr>
+          <tr><td>I10 / I11</td><td>Approve recovery design and later region pin</td></tr>
+          <tr><td>I12</td><td>Review production dependency advisories; no blind upgrade</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="j">
+      <h2>J. Proposed next implementation scope</h2>
+      <ol>
+        <li>Owner completes environment confirmations and a private dump.</li>
+        <li>Establish isolated synthetic short-history and long-history datasets.</li>
+        <li>Capture the authenticated baseline.</li>
+        <li>Pin function region after DB region confirmation, then re-measure.</li>
+        <li>Implement auth optimizations with the PWA cache rule.</li>
+        <li>Implement owner-assisted recovery.</li>
+      </ol>
+      <p>Out of scope until approved: production deploy, schema migration, region pin, recovery implementation, dependency upgrades.</p>
+    </section>
+
+    <section id="k">
+      <h2>K. Overall development progress</h2>
+      <table>
+        <thead><tr><th>Check</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>npm test</code></td><td><span class="tag ok">242 passed</span></td></tr>
+          <tr><td>Typecheck, lint, SQL lint, avatars, production build</td><td><span class="tag ok">Passed</span></td></tr>
+          <tr><td><code>db:test</code></td><td><span class="tag na">Skipped — no isolated DB; not run against production</span></td></tr>
+          <tr><td>Production npm audit</td><td><span class="tag partial">6 findings; no upgrades</span></td></tr>
+          <tr><td>Full npm audit</td><td><span class="tag partial">22 findings including dev-only packages</span></td></tr>
+          <tr><td>Authenticated baseline</td><td><span class="tag bad">Blocked</span></td></tr>
+          <tr><td>Production deploy / migration</td><td><span class="tag ok">Not performed</span></td></tr>
+        </tbody>
+      </table>
+      <p>Production advisories include pinned <code>next@15.5.23</code> (critical), <code>sharp</code>, <code>zod</code>, and transitive packages. Development-only extras include Vitest, happy-dom, and the ESLint stack.</p>
+      <p>Full narrative: <code>docs/PHASE2A_BASELINE.md</code>.</p>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">1011 Tracker Phase 2A — local report only. No production credentials are included.</div>
+  </footer>
+</body>
+</html>

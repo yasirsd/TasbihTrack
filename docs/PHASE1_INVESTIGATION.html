@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1011 Tracker — Phase 1 Investigation Report</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --card: #fffdf9;
+      --line: #e7e5e4;
+      --brand: #9f1239;
+      --brand-soft: #fff1f2;
+      --ok: #166534;
+      --ok-bg: #f0fdf4;
+      --warn: #92400e;
+      --warn-bg: #fffbeb;
+      --bad: #9f1239;
+      --bad-bg: #fff1f2;
+      --info: #1e3a5f;
+      --info-bg: #eff6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    header.hero {
+      background: linear-gradient(160deg, #1c1917 0%, #44403c 55%, #9f1239 140%);
+      color: #fafaf9;
+      padding: 40px 24px 32px;
+    }
+    header.hero .wrap, main, footer .wrap { max-width: 1080px; margin: 0 auto; }
+    header.hero h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: -0.03em; }
+    header.hero p { margin: 0; color: #e7e5e4; max-width: 46rem; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill {
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    main { padding: 28px 24px 64px; }
+    nav.toc {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+    nav.toc strong { display: block; margin-bottom: 8px; }
+    nav.toc ol { margin: 0; padding-left: 1.2rem; columns: 2; }
+    nav.toc a { color: var(--brand); text-decoration: none; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px 22px 8px;
+      margin-bottom: 18px;
+    }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; letter-spacing: -0.02em; }
+    h3 { margin: 18px 0 8px; font-size: 1.02rem; }
+    p, li { color: #292524; }
+    .muted { color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 8px; vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .tag {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .ok { background: var(--ok-bg); color: var(--ok); }
+    .partial { background: var(--warn-bg); color: var(--warn); }
+    .bad { background: var(--bad-bg); color: var(--bad); }
+    .na { background: #f5f5f4; color: #44403c; }
+    .callout {
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 0 0 16px;
+    }
+    .callout.info { background: var(--info-bg); color: var(--info); }
+    .callout.warn { background: var(--warn-bg); color: var(--warn); }
+    .callout.bad { background: var(--bad-bg); color: var(--bad); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .stat { background: #fafaf9; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .stat b { display: block; font-size: 1.2rem; }
+    .stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+    pre {
+      background: #1c1917;
+      color: #fafaf9;
+      padding: 12px 14px;
+      border-radius: 12px;
+      overflow: auto;
+    }
+    footer { padding: 0 24px 40px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 720px) {
+      nav.toc ol { columns: 1; }
+      header.hero h1 { font-size: 1.55rem; }
+    }
+    @media print {
+      body { background: #fff; }
+      section, nav.toc { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <h1>1011 Tracker — Phase 1 Investigation</h1>
+      <p>Current-state review of architecture, features, performance, authentication, security, and the recommended next phase. Investigation only: no application changes, no production writes, no deploys.</p>
+      <div class="meta">
+        <span class="pill">27 December 2026</span>
+        <span class="pill">main · 69e3575</span>
+        <span class="pill">tasbih-track.vercel.app</span>
+        <span class="pill">Owner review required</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <nav class="toc">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#a">Executive summary</a></li>
+        <li><a href="#b">Current architecture</a></li>
+        <li><a href="#c">Feature inventory</a></li>
+        <li><a href="#d">Performance baseline</a></li>
+        <li><a href="#e">Bottlenecks and root causes</a></li>
+        <li><a href="#f">Authentication architecture</a></li>
+        <li><a href="#g">Password recovery recommendation</a></li>
+        <li><a href="#h">Security and data integrity</a></li>
+        <li><a href="#i">Test and build status</a></li>
+        <li><a href="#j">Enhancement roadmap</a></li>
+        <li><a href="#k">Risks and open questions</a></li>
+        <li><a href="#l">Recommended next phase</a></li>
+        <li><a href="#m">Progress tracker</a></li>
+      </ol>
+    </nav>
+
+    <section id="a">
+      <h2>A. Executive summary</h2>
+      <div class="callout info">
+        1011 Tracker is a production Next.js PWA for a close circle of about 4–5 people. Daily tracking works. The slow feel is explained by a measured Vercel region split, a client-side auth waterfall, and full-history payloads. Password recovery does not exist.
+      </div>
+      <div class="grid">
+        <div class="stat"><span>HEAD</span><b>69e3575</b>20 Aug 2026 · clean tree</div>
+        <div class="stat"><span>Stack</span><b>Next 15.5.23</b>React 19.2.8 · Postgres</div>
+        <div class="stat"><span>Function path</span><b>bom1 → iad1</b>Mumbai edge, US East compute</div>
+        <div class="stat"><span>Dashboard JS</span><b>226 kB</b>gzipped first load</div>
+        <div class="stat"><span>Tests</span><b>235 / 236</b>1 Sunday-flaky failure</div>
+        <div class="stat"><span>Recovery</span><b>Missing</b>no email, no reset flow</div>
+      </div>
+      <p>The browser never talks to Postgres. Custom username/password auth, bcrypt hashes, and HttpOnly sessions are in place. User isolation is enforced in server actions, with composite foreign keys and a locked Supabase Data API as defence in depth.</p>
+      <p>Authenticated journeys were not live-tested: the workspace has no <code>.env.local</code>, and production credentials were not used. Public production pages, headers, timings, and the local build were measured.</p>
+    </section>
+
+    <section id="b">
+      <h2>B. Current architecture</h2>
+      <h3>Repository</h3>
+      <table>
+        <tr><th>Item</th><th>Finding</th></tr>
+        <tr><td>Branch / remote</td><td><code>main</code> tracking <code>origin/main</code> at github.com/yasirsd/TasbihTrack</td></tr>
+        <tr><td>HEAD</td><td><code>69e3575</code> — “final fixes” — 20 August 2026</td></tr>
+        <tr><td>README / CI</td><td>No README. No GitHub Actions. No <code>vercel.json</code>.</td></tr>
+        <tr><td>Docs</td><td><code>PHASE2.md</code>, <code>DESIGN_SYSTEM.md</code>, <code>RELEASE_CHECKLIST.md</code>, notices, certs README</td></tr>
+      </table>
+      <div class="callout warn">
+        Documentation is stale. <code>PHASE2.md</code> still says the offline write queue is unbuilt; the queue is in the code. The release checklist lists migrations 0001–0002 only; 0003–0005 exist. Package and IndexedDB names still say TasbihTrack.
+      </div>
+      <h3>Stack</h3>
+      <p>Next.js App Router, React 19, TypeScript strict, Tailwind, <code>pg</code> against Supabase Postgres, custom auth, Zod, IndexedDB, Vitest. Supabase Auth, PostgREST, and Realtime are unused. There is no <code>middleware.ts</code> and no <code>app/api</code> routes. All reads and writes go through server actions.</p>
+      <pre>Browser client pages
+  AuthProvider → currentUserAction
+  DataProvider → listTrackersAction + IndexedDB
+Next.js server actions → session cookie tt_sid → requireUser()
+pg Pool (max 5, TLS with Supabase CA)
+Postgres: users, sessions, login_attempts, trackers, progress_entries, tracker_events</pre>
+      <h3>Implemented vs leftover</h3>
+      <p>Core tracking, insights, PWA, offline add-progress, backup, avatars, and appearance are implemented. Recovery, email, admin tools, CI, CSP, and history pagination are not. Soft-delete columns exist but deletes are hard. Pin/reorder exists on the server; no dashboard reorder UI was found.</p>
+    </section>
+
+    <section id="c">
+      <h2>C. Existing feature inventory</h2>
+      <p class="muted">Authenticated rows are classified from source unless noted. Live login was not performed.</p>
+      <table>
+        <tr><th>Feature</th><th>Status</th><th>Evidence</th></tr>
+        <tr><td>Sign in / registration</td><td><span class="tag ok">Working</span></td><td>Production welcome UI; <code>loginAction</code> / <code>registerAction</code></td></tr>
+        <tr><td>Password change</td><td><span class="tag ok">Working</span></td><td>Profile dialog; other sessions revoked</td></tr>
+        <tr><td>Password recovery</td><td><span class="tag bad">Not implemented</span></td><td>No forgot/recover/reset code or UI</td></tr>
+        <tr><td>Profiles and avatars</td><td><span class="tag ok">Working</span></td><td>56 PNGs, 2.38 MB; verify script passed</td></tr>
+        <tr><td>Dashboard and goals</td><td><span class="tag ok">Working</span></td><td>Create/edit/pause/archive/delete; client UUID idempotency</td></tr>
+        <tr><td>Add progress</td><td><span class="tag ok">Working</span></td><td>Optimistic UI, <code>FOR UPDATE</code>, conflict-safe UUID</td></tr>
+        <tr><td>Edit / delete entry</td><td><span class="tag partial">Partial</span></td><td>Edit does not recompute completion or milestones</td></tr>
+        <tr><td>History and calendar</td><td><span class="tag ok">Working</span></td><td>Full list render; no pagination</td></tr>
+        <tr><td>Milestones, streaks, insights</td><td><span class="tag ok">Working</span></td><td>Unique milestone index; insights ranges and streak</td></tr>
+        <tr><td>Offline read</td><td><span class="tag ok">Working</span></td><td>Per-user IndexedDB snapshot</td></tr>
+        <tr><td>Offline write</td><td><span class="tag partial">Partial</span></td><td>New progress only; 5 failed flushes drop the item</td></tr>
+        <tr><td>Multi-device sync</td><td><span class="tag partial">Partial</span></td><td>Refresh on focus/reconnect; no realtime</td></tr>
+        <tr><td>PWA install</td><td><span class="tag ok">Working</span></td><td>Manifest 200; production SW controlling</td></tr>
+        <tr><td>Responsive layout</td><td><span class="tag partial">Partial</span></td><td>Mobile nav + desktop rail; Sign In sits below the fold at 390×844</td></tr>
+        <tr><td>Settings / appearance</td><td><span class="tag ok">Working</span></td><td>Theme, clay/standard, color mode</td></tr>
+        <tr><td>Backup / restore</td><td><span class="tag partial">Partial</span></td><td>Restore replaces data and drops journey events</td></tr>
+        <tr><td>Archive, import, delete account</td><td><span class="tag ok">Working</span></td><td>Present in routes and server actions</td></tr>
+      </table>
+    </section>
+
+    <section id="d">
+      <h2>D. Performance baseline with evidence</h2>
+      <p>Measured 27 Dec 2026 against public production URLs and a local production build. No load test. No authenticated API timings.</p>
+      <h3>Production HTTP</h3>
+      <table>
+        <tr><th>Request</th><th>Time</th><th>Notes</th></tr>
+        <tr><td><code>GET /</code> first</td><td>771 ms</td><td>MISS, 29,856 byte HTML, function id <code>bom1::iad1</code></td></tr>
+        <tr><td><code>GET /</code> warm ×3</td><td>560 / 576 / 305 ms</td><td>Still MISS — session check is dynamic</td></tr>
+        <tr><td><code>GET /app/dashboard</code> first</td><td>368 ms</td><td>20,309 byte shell, no server auth gate</td></tr>
+        <tr><td><code>GET /app/dashboard</code> warm ×3</td><td>300 / 279 / 276 ms</td><td>Still MISS</td></tr>
+        <tr><td>Browser <code>/</code> warm + SW</td><td>TTFB 349 · FCP 404 · load 405 ms</td><td>Service worker controlling</td></tr>
+        <tr><td>Unauthenticated dashboard</td><td>FCP 320 ms, then redirect</td><td>“Preparing your journey…” then <code>/</code></td></tr>
+      </table>
+      <h3>Bundle weight</h3>
+      <table>
+        <tr><th>Route</th><th>First Load JS (Next, gzipped)</th></tr>
+        <tr><td>Shared</td><td>103 kB</td></tr>
+        <tr><td><code>/</code></td><td>159 kB</td></tr>
+        <tr><td>Insights / Archive</td><td>122 / 124 kB</td></tr>
+        <tr><td>Profile / History</td><td>187 / 208 kB</td></tr>
+        <tr><td>Dashboard / Tracker</td><td>226 / 227 kB</td></tr>
+      </table>
+      <p>Production dashboard decoded about 807 kB of JS; landing about 542 kB. Static assets are immutable, gzipped, and edge-cached. Largest gzip samples: 47 kB, 55 kB, 39 kB, 31 kB.</p>
+      <h3>Not measured</h3>
+      <p>Login latency, authenticated dashboard time-to-data, add-progress RTT, real-device INP, SQL <code>EXPLAIN</code>, and idle cold-start isolation. Those need a test account and a non-production database.</p>
+    </section>
+
+    <section id="e">
+      <h2>E. Bottlenecks and root causes</h2>
+      <table>
+        <tr><th>Cause</th><th>Class</th><th>Why it hurts</th></tr>
+        <tr><td>Functions in <code>iad1</code>, edge in <code>bom1</code></td><td><span class="tag bad">Measured</span></td><td>Every session check and list call crosses continents before Postgres</td></tr>
+        <tr><td>Client auth then data waterfall</td><td><span class="tag partial">Code</span></td><td>JS → currentUser → listTrackers; session queried again on every action</td></tr>
+        <tr><td>Full entry history on each sync</td><td><span class="tag partial">Code</span></td><td>Payload and per-card rescans grow with years of Dhikr</td></tr>
+        <tr><td><code>last_seen_at</code> write on session read</td><td><span class="tag partial">Code</span></td><td>Extra write on every authenticated action</td></tr>
+        <tr><td>bcryptjs cost 12</td><td><span class="tag na">Hypothesis</span></td><td>Likely login cost; not timed without a test login</td></tr>
+        <tr><td>Client-only <code>/app</code> gate</td><td><span class="tag bad">Measured</span></td><td>PWA start URL shows a loading shell, then redirects if signed out</td></tr>
+        <tr><td>Serial offline flush</td><td><span class="tag partial">Code</span></td><td>One createEntry at a time, then a full reload</td></tr>
+      </table>
+      <p>Unlikely primary causes: missing tracker/entry indexes in <code>0001_init.sql</code>; RLS overhead on app queries (the pool role bypasses RLS); CSS size (12 kB gzip).</p>
+    </section>
+
+    <section id="f">
+      <h2>F. Authentication architecture</h2>
+      <p>Custom username auth. Not Supabase Auth. No email column. No synthetic emails.</p>
+      <table>
+        <tr><th>Concern</th><th>Implementation</th></tr>
+        <tr><td>Identity</td><td>UUID <code>users.id</code>; unique normalized username</td></tr>
+        <tr><td>Password</td><td>bcrypt cost 12 via bcryptjs</td></tr>
+        <tr><td>Session</td><td>Random 32-byte cookie <code>tt_sid</code>; DB stores HMAC-SHA256 with <code>SESSION_SECRET</code></td></tr>
+        <tr><td>Remember me</td><td>60-day persistent cookie vs 1-day server session</td></tr>
+        <tr><td>Throttle</td><td>8 failed logins / 15 minutes / username</td></tr>
+        <tr><td>Change password</td><td>Requires current password; revokes other sessions</td></tr>
+      </table>
+      <p><code>/</code> checks the session on the server. <code>/app/*</code> checks it in the client after hydration. A forgotten password currently has no recovery path. Account identity and history can stay unchanged if recovery only updates <code>password_hash</code>.</p>
+    </section>
+
+    <section id="g">
+      <h2>G. Recommended password recovery</h2>
+      <div class="callout info">
+        Simplest secure fit: owner-assisted, hashed, short-lived, single-use recovery code. No email vendor. No Supabase Auth migration. No change to <code>users.id</code> or historical rows.
+      </div>
+      <ol>
+        <li>User submits username on Forgot password. Response is always generic.</li>
+        <li>Server records a rate-limited recovery request.</li>
+        <li>Owner verifies the person out of band (the circle is 4–5 known users).</li>
+        <li>Owner generates a code with a trusted CLI; the code is shown once.</li>
+        <li>Server stores only an HMAC of the code, expiry 15–30 minutes, attempt cap, used flag.</li>
+        <li>User submits code + new password. Server updates bcrypt hash, burns the code, deletes all sessions.</li>
+      </ol>
+      <p>Prefer an owner CLI first. An owner page behind a long secret can come later. Avoid owner-set temporary passwords: the owner would know a working secret until the user changes it.</p>
+      <p>Not recommended first: email magic links, SMS, security questions, or a full Supabase Auth migration.</p>
+    </section>
+
+    <section id="h">
+      <h2>H. Security and data integrity</h2>
+      <p>Secrets, hashes, tokens, and production user rows are omitted.</p>
+      <h3>Strengths</h3>
+      <p>No browser DB access. Parameterized SQL. Session-derived <code>user_id</code>. Composite owner FKs. RLS on with zero policies and Data API roles revoked. TLS fail-closed. Production security headers and HSTS. Backup export excludes secrets. Offline queue is per user. Create paths are idempotent.</p>
+      <h3>Findings</h3>
+      <table>
+        <tr><th>ID</th><th>Severity</th><th>Finding</th></tr>
+        <tr><td>S1</td><td>High</td><td>No password recovery</td></tr>
+        <tr><td>S2</td><td>High</td><td>No middleware; <code>/app</code> gate is client-side</td></tr>
+        <tr><td>S3</td><td>Medium</td><td>Username-only login throttle enables lockout DoS</td></tr>
+        <tr><td>S4</td><td>Medium</td><td>Open registration on a public URL, unthrottled</td></tr>
+        <tr><td>S5</td><td>Medium</td><td>Password minimum is 6 characters</td></tr>
+        <tr><td>S8</td><td>Medium</td><td>Entry edits can desync completion status</td></tr>
+        <tr><td>S9</td><td>Medium</td><td>Backup restore drops journey events</td></tr>
+        <tr><td>S13</td><td>Medium</td><td>Starting progress uses server timezone; functions run in US East</td></tr>
+        <tr><td>S16</td><td>Medium</td><td><code>npm audit</code>: 22 findings; production-relevant zod advisory; most criticals are dev-only Vitest/Vite</td></tr>
+      </table>
+      <p>Ops backups: in-app JSON export exists. Supabase PITR/plan was not verified. Live grants and indexes were not queried.</p>
+    </section>
+
+    <section id="i">
+      <h2>I. Test and build status</h2>
+      <table>
+        <tr><th>Command</th><th>Result</th></tr>
+        <tr><td><code>npm run typecheck</code></td><td><span class="tag ok">Pass</span></td></tr>
+        <tr><td><code>npm run lint</code></td><td><span class="tag ok">Pass</span></td></tr>
+        <tr><td><code>npm run lint:sql</code></td><td><span class="tag ok">Pass</span></td></tr>
+        <tr><td><code>npm run avatars:verify</code></td><td><span class="tag ok">Pass</span></td></tr>
+        <tr><td><code>npm run build</code></td><td><span class="tag ok">Pass</span> — all routes dynamic</td></tr>
+        <tr><td><code>npm test</code></td><td><span class="tag partial">235 passed, 1 failed</span></td></tr>
+        <tr><td><code>npm run db:test</code></td><td><span class="tag na">Skipped</span> — no <code>POSTGRES_URL</code></td></tr>
+      </table>
+      <p>The failed test is <code>weeklyComparison</code>. It treats “8 days ago” as last week. Weeks start Sunday, and today is Sunday, so that date falls in the week before last. Production week math is consistent; the test is calendar-flaky.</p>
+      <p>Coverage is strong on calculations and source contracts, weak on server actions, sessions, isolation, and E2E. Public welcome, manifest, SW, and signed-out dashboard redirect were verified. Register, login, add progress, and sync were not.</p>
+    </section>
+
+    <section id="j">
+      <h2>J. Prioritized roadmap</h2>
+      <table>
+        <tr><th>ID</th><th>Item</th><th>Impact</th><th>Time</th></tr>
+        <tr><td>C1</td><td>Confirm and colocate Vercel + Supabase regions</td><td>High</td><td>0.5 d</td></tr>
+        <tr><td>C2</td><td>Owner-assisted password recovery</td><td>High</td><td>2–4 d</td></tr>
+        <tr><td>C3</td><td>Export every account; confirm DB backups</td><td>High</td><td>0.5 d</td></tr>
+        <tr><td>C4</td><td>Fix flaky week test; add CI</td><td>Medium</td><td>0.5 d</td></tr>
+        <tr><td>P1–P3</td><td>Region pin, server auth gate, session dedupe</td><td>High</td><td>2 d</td></tr>
+        <tr><td>P4</td><td>Dashboard aggregates; lazy history</td><td>High later</td><td>2–3 d</td></tr>
+        <tr><td>Q1–Q7</td><td>Docs, password policy, timezone, entry-edit integrity, queue errors</td><td>Medium</td><td>3–4 d</td></tr>
+      </table>
+      <p>Keep custom auth. Do not load-test production. Deploy only after backup export and owner approval.</p>
+    </section>
+
+    <section id="k">
+      <h2>K. Risks and unresolved questions</h2>
+      <ol>
+        <li>Supabase region is unknown.</li>
+        <li>Whether migrations 0003–0005 are applied in production is unknown.</li>
+        <li>Whether production matches <code>69e3575</code> is unconfirmed.</li>
+        <li>No authorized test account was available.</li>
+        <li>Per-user entry volume is unknown.</li>
+        <li>Supabase backup/PITR plan is unknown.</li>
+        <li>Recovery owner and out-of-band verification method need a decision.</li>
+        <li>Open registration on a public URL needs an owner policy.</li>
+        <li>Starting-progress timezone should be confirmed after midnight IST.</li>
+        <li>Live RLS grants were not queried.</li>
+      </ol>
+    </section>
+
+    <section id="l">
+      <h2>L. Recommended next development phase</h2>
+      <div class="callout warn">
+        Stop here until the owner reviews and approves. Do not start implementation from this investigation alone.
+      </div>
+      <ol>
+        <li>Owner answers section K.</li>
+        <li>Backup export and region confirmation.</li>
+        <li>Password recovery via an additive migration only.</li>
+        <li>Performance pass: region, auth gate, session dedupe.</li>
+        <li>Re-measure authenticated journeys on a test account.</li>
+        <li>Then consider payload splitting and UX extras.</li>
+      </ol>
+      <p>Preserve every username, existing password hash until a user recovers, tracker, entry, and event.</p>
+    </section>
+
+    <section id="m">
+      <h2>M. Development progress tracker</h2>
+      <table>
+        <tr><th>Area</th><th>Status</th></tr>
+        <tr><td>Phase 1 investigation</td><td><span class="tag ok">Complete</span></td></tr>
+        <tr><td>Owner review</td><td><span class="tag partial">Waiting</span></td></tr>
+        <tr><td>Region alignment</td><td><span class="tag na">Not started</span></td></tr>
+        <tr><td>Password recovery</td><td><span class="tag na">Not started</span></td></tr>
+        <tr><td>Auth hardening / performance / integrity / CI / docs</td><td><span class="tag na">Not started</span></td></tr>
+        <tr><td>Feature expansion</td><td><span class="tag na">Deferred</span></td></tr>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Companion markdown: <code>docs/PHASE1_INVESTIGATION.md</code>. Production measurements are from public unauthenticated requests only. No secrets or user records are included.
+    </div>
+  </footer>
+</body>
+</html>
