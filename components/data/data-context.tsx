@@ -15,19 +15,24 @@ import type {
   CreateEntryInput,
   CreateEntryResult,
   CreateTrackerInput,
+  DailyTotal,
   ProgressEntry,
+  RecentTrackerAmounts,
   Tracker,
   UpdateEntryInput,
   UpdateTrackerInput,
 } from "@/lib/data/types";
 import { useAuth } from "@/components/auth/auth-context";
 import { todayKey } from "@/lib/date-utils";
+import { applyDailyDelta, entriesFromDailyTotals } from "@/lib/calculations/daily";
 
 type SyncState = "idle" | "syncing" | "offline" | "error";
 
 interface DataContextValue {
   trackers: Tracker[];
   entries: ProgressEntry[];
+  entriesReady: boolean;
+  recentAmounts: RecentTrackerAmounts[];
   loading: boolean;
   sync: SyncState;
   pendingCount: number;
@@ -38,6 +43,7 @@ interface DataContextValue {
   addEntry: (input: CreateEntryInput) => Promise<CreateEntryResult>;
   updateEntry: (id: string, patch: UpdateEntryInput) => Promise<ProgressEntry>;
   deleteEntry: (id: string) => Promise<void>;
+  ensureEntries: () => Promise<void>;
   reload: (options?: { force?: boolean }) => Promise<void>;
 }
 
@@ -70,13 +76,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user.id;
   const [trackers, setTrackers] = React.useState<Tracker[]>([]);
   const [entries, setEntries] = React.useState<ProgressEntry[]>([]);
+  const [dailyTotals, setDailyTotals] = React.useState<DailyTotal[]>([]);
+  const [recentAmounts, setRecentAmounts] = React.useState<RecentTrackerAmounts[]>([]);
+  const [entriesReady, setEntriesReady] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  const entriesReadyRef = React.useRef(false);
   const [sync, setSync] = React.useState<SyncState>("idle");
   const [pendingCount, setPendingCount] = React.useState(0);
   const flushingRef = React.useRef(false);
   const reloadInFlightRef = React.useRef<Promise<void> | null>(null);
+  const entriesLoadRef = React.useRef<Promise<void> | null>(null);
   const lastReloadAtRef = React.useRef(0);
   const previousUserRef = React.useRef<string | null>(null);
+
+  const markEntriesReady = React.useCallback((ready: boolean) => {
+    entriesReadyRef.current = ready;
+    setEntriesReady(ready);
+  }, []);
 
   // Reset in-memory state whenever the active user changes and purge the
   // outgoing account's cached snapshot so nothing lingers across sessions.
@@ -92,15 +108,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       void clearSnapshot(previous).catch(() => undefined);
       setTrackers([]);
       setEntries([]);
+      setDailyTotals([]);
+      setRecentAmounts([]);
+      markEntriesReady(false);
       setPendingCount(0);
     }
     previousUserRef.current = userId ?? null;
-  }, [userId]);
+  }, [userId, markEntriesReady]);
 
-  const applySnapshot = React.useCallback((t: Tracker[], e: ProgressEntry[]) => {
-    setTrackers(t);
+  const applyDashboard = React.useCallback(
+    (t: Tracker[], daily: DailyTotal[], recent: RecentTrackerAmounts[]) => {
+      setTrackers(t);
+      setDailyTotals(daily);
+      setRecentAmounts(recent);
+      if (!entriesReadyRef.current) {
+        setEntries(entriesFromDailyTotals(daily, userId ?? ""));
+      }
+    },
+    [userId],
+  );
+
+  const applyEntries = React.useCallback((e: ProgressEntry[]) => {
     setEntries(e);
-  }, []);
+    markEntriesReady(true);
+  }, [markEntriesReady]);
 
   const refreshPending = React.useCallback(async () => {
     if (!userId) {
@@ -122,6 +153,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!userId) {
         setTrackers([]);
         setEntries([]);
+        setDailyTotals([]);
+        setRecentAmounts([]);
+        markEntriesReady(false);
         setLoading(false);
         return;
       }
@@ -135,15 +169,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setSync("syncing");
       const run = (async () => {
         try {
-          const snap = await cloudRepositories.list();
-          applySnapshot(snap.trackers, snap.entries);
+          const snap = await cloudRepositories.listDashboard();
+          applyDashboard(snap.trackers, snap.dailyTotals, snap.recentAmounts);
           lastReloadAtRef.current = Date.now();
-          await writeSnapshot({
-            userId,
-            trackers: snap.trackers,
-            entries: snap.entries,
-            cachedAt: new Date().toISOString(),
-          });
+          if (entriesReadyRef.current) {
+            const fullEntries = await cloudRepositories.listEntries();
+            applyEntries(fullEntries);
+            await writeSnapshot({
+              userId,
+              trackers: snap.trackers,
+              entries: fullEntries,
+              dailyTotals: snap.dailyTotals,
+              recentAmounts: snap.recentAmounts,
+              entriesReady: true,
+              cachedAt: new Date().toISOString(),
+            });
+          } else {
+            await writeSnapshot({
+              userId,
+              trackers: snap.trackers,
+              entries: [],
+              dailyTotals: snap.dailyTotals,
+              recentAmounts: snap.recentAmounts,
+              entriesReady: false,
+              cachedAt: new Date().toISOString(),
+            });
+          }
           setSync(isOnline() ? "idle" : "offline");
         } catch (err) {
           if (err instanceof UnauthorizedError) {
@@ -163,8 +214,42 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         reloadInFlightRef.current = null;
       }
     },
-    [userId, applySnapshot, service],
+    [userId, applyDashboard, applyEntries, markEntriesReady, service],
   );
+
+  const ensureEntries = React.useCallback(async () => {
+    if (!userId || entriesReadyRef.current) return;
+    if (entriesLoadRef.current) return entriesLoadRef.current;
+    const run = (async () => {
+      if (!isOnline()) {
+        const cached = await readSnapshot(userId);
+        if (
+          cached &&
+          (cached.entriesReady || (!cached.dailyTotals && cached.entries.length > 0))
+        ) {
+          applyEntries(cached.entries);
+        }
+        return;
+      }
+      const fullEntries = await cloudRepositories.listEntries();
+      applyEntries(fullEntries);
+      await writeSnapshot({
+        userId,
+        trackers,
+        entries: fullEntries,
+        dailyTotals,
+        recentAmounts,
+        entriesReady: true,
+        cachedAt: new Date().toISOString(),
+      });
+    })();
+    entriesLoadRef.current = run;
+    try {
+      await run;
+    } finally {
+      entriesLoadRef.current = null;
+    }
+  }, [userId, applyEntries, trackers, dailyTotals, recentAmounts]);
 
   const flushQueue = React.useCallback(async () => {
     if (!userId || !isOnline() || flushingRef.current) return;
@@ -215,7 +300,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       setLoading(true);
       const cached = await readSnapshot(userId);
-      if (!cancelled && cached) applySnapshot(cached.trackers, cached.entries);
+      if (!cancelled && cached) {
+        const daily = cached.dailyTotals ?? [];
+        applyDashboard(cached.trackers, daily, cached.recentAmounts ?? []);
+        if (cached.entriesReady || (!cached.dailyTotals && cached.entries.length > 0)) {
+          applyEntries(cached.entries);
+        }
+      }
       await refreshPending();
       await reload();
       if (cancelled) return;
@@ -224,7 +315,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, reload, applySnapshot, refreshPending, flushQueue]);
+  }, [userId, reload, applyDashboard, applyEntries, refreshPending, flushQueue]);
 
   // Refresh + flush on tab focus / network reconnection.
   React.useEffect(() => {
@@ -285,6 +376,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         await cloudRepositories.deleteTracker(id);
         setTrackers((prev) => prev.filter((x) => x.id !== id));
         setEntries((prev) => prev.filter((x) => x.trackerId !== id));
+        setDailyTotals((prev) => prev.filter((x) => x.trackerId !== id));
+        setRecentAmounts((prev) => prev.filter((x) => x.trackerId !== id));
       } catch (err) {
         if (err instanceof UnauthorizedError) await service.signOut().catch(() => undefined);
         throw err;
@@ -322,6 +415,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         updatedAt: now,
       };
       setEntries((prev) => [optimistic, ...prev]);
+      setDailyTotals((prev) =>
+        applyDailyDelta(prev, input.trackerId, optimistic.entryDate, optimistic.amount),
+      );
+      setRecentAmounts((prev) => {
+        const current = prev.find((row) => row.trackerId === input.trackerId)?.amounts ?? [];
+        const nextAmounts = [optimistic.amount, ...current].slice(0, 40);
+        return [
+          ...prev.filter((row) => row.trackerId !== input.trackerId),
+          { trackerId: input.trackerId, amounts: nextAmounts },
+        ];
+      });
 
       const enqueueLocal = async () => {
         await enqueueWrite({
@@ -349,6 +453,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         if (err instanceof UnauthorizedError) {
           setEntries((prev) => prev.filter((e) => e.id !== id));
+          setDailyTotals((prev) =>
+            applyDailyDelta(prev, input.trackerId, optimistic.entryDate, -optimistic.amount),
+          );
           await service.signOut().catch(() => undefined);
           throw err;
         }
@@ -357,6 +464,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           return { entry: optimistic, newMilestones: [], completed: false };
         }
         setEntries((prev) => prev.filter((e) => e.id !== id));
+        setDailyTotals((prev) =>
+          applyDailyDelta(prev, input.trackerId, optimistic.entryDate, -optimistic.amount),
+        );
         throw err;
       }
     },
@@ -366,21 +476,38 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const updateEntry = React.useCallback(
     async (id: string, patch: UpdateEntryInput) => {
       try {
+        const previous = entries.find((x) => x.id === id);
         const e = await cloudRepositories.updateEntry(id, patch);
         setEntries((prev) => prev.map((x) => (x.id === id ? e : x)));
+        if (previous) {
+          setDailyTotals((prev) =>
+            applyDailyDelta(
+              applyDailyDelta(prev, previous.trackerId, previous.entryDate, -previous.amount),
+              e.trackerId,
+              e.entryDate,
+              e.amount,
+            ),
+          );
+        }
         return e;
       } catch (err) {
         if (err instanceof UnauthorizedError) await service.signOut().catch(() => undefined);
         throw err;
       }
     },
-    [service],
+    [service, entries],
   );
 
   const deleteEntry = React.useCallback(
     async (id: string) => {
       // Optimistic UI + also remove any pending queue item for the same id.
+      const previous = entries.find((x) => x.id === id);
       setEntries((prev) => prev.filter((x) => x.id !== id));
+      if (previous) {
+        setDailyTotals((prev) =>
+          applyDailyDelta(prev, previous.trackerId, previous.entryDate, -previous.amount),
+        );
+      }
       try {
         await dequeueWrite(id).catch(() => undefined);
         await cloudRepositories.deleteEntry(id);
@@ -394,7 +521,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [refreshPending, reload, service],
+    [refreshPending, reload, service, entries],
   );
 
   // Memoized to avoid producing a new context value on every render of the
@@ -404,6 +531,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     () => ({
       trackers,
       entries,
+      entriesReady,
+      recentAmounts,
       loading,
       sync,
       pendingCount,
@@ -414,11 +543,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       addEntry,
       updateEntry,
       deleteEntry,
+      ensureEntries,
       reload,
     }),
     [
       trackers,
       entries,
+      entriesReady,
+      recentAmounts,
       loading,
       sync,
       pendingCount,
@@ -429,6 +561,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       addEntry,
       updateEntry,
       deleteEntry,
+      ensureEntries,
       reload,
     ],
   );

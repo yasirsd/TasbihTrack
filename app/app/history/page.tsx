@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { useData } from "@/components/data/data-context";
+import { useEnsureEntries } from "@/components/data/use-ensure-entries";
 import { groupByDay } from "@/lib/calculations/progress";
 import { formatNumber } from "@/lib/format";
 import { formatRelativeDate } from "@/lib/date-utils";
@@ -32,7 +33,8 @@ type View = "timeline" | "calendar";
  *     forbids wrapping every date in a card.
  */
 export default function HistoryPage() {
-  const { entries, trackers } = useData();
+  const { entries, trackers, sync } = useData();
+  const entriesReady = useEnsureEntries();
   const [filter, setFilter] = React.useState<string>("all");
   const [view, setView] = React.useState<View>("timeline");
 
@@ -85,7 +87,18 @@ export default function HistoryPage() {
         </div>
       )}
 
-      {view === "calendar" ? (
+      {!entriesReady ? (
+        sync === "offline" ? (
+          <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">
+            <p className="text-base font-medium">History needs a connection.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Full entry details load after the compact dashboard snapshot.
+            </p>
+          </div>
+        ) : (
+          <div className="clay-skeleton h-40 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
+        )
+      ) : view === "calendar" ? (
         <TasbihCalendar trackerId={filter === "all" ? undefined : filter} />
       ) : groups.length === 0 ? (
         <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">

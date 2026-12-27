@@ -5,7 +5,14 @@ import { query, queryOne, withTransaction } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/session";
 import { trackerFromRow, type TrackerRow, entryFromRow, type EntryRow, eventFromRow, type EventRow } from "@/lib/server/serializers";
 import { createTrackerSchema, updateTrackerSchema } from "@/lib/validation";
-import type { CreateTrackerInput, ProgressEntry, Tracker, UpdateTrackerInput } from "@/lib/data/types";
+import type {
+  CreateTrackerInput,
+  DailyTotal,
+  ProgressEntry,
+  RecentTrackerAmounts,
+  Tracker,
+  UpdateTrackerInput,
+} from "@/lib/data/types";
 import type { JourneyEvent } from "@/lib/data/journey-types";
 import { crossedMilestones } from "@/lib/calculations/milestones";
 import type { PoolClient } from "pg";
@@ -17,6 +24,12 @@ export interface ListResult {
   entries: ProgressEntry[];
 }
 
+export interface DashboardResult {
+  trackers: Tracker[];
+  dailyTotals: DailyTotal[];
+  recentAmounts: RecentTrackerAmounts[];
+}
+
 export async function listTrackersAction(): Promise<ListResult> {
   const user = await requireUser();
   const [t, e] = await Promise.all([
@@ -26,17 +39,92 @@ export async function listTrackersAction(): Promise<ListResult> {
         order by is_pinned desc, sort_order asc, created_at asc`,
       [user.id],
     ),
-    query<EntryRow>(
-      `select * from progress_entries
-        where user_id = $1 and deleted_at is null
-        order by entry_date desc, created_at desc`,
-      [user.id],
-    ),
+    listEntryRows(user.id),
   ]);
   return {
     trackers: t.map(trackerFromRow),
     entries: e.map(entryFromRow),
   };
+}
+
+export async function listDashboardAction(): Promise<DashboardResult> {
+  const user = await requireUser();
+  const [t, daily, recent] = await Promise.all([
+    query<TrackerRow>(
+      `select * from trackers
+        where user_id = $1 and deleted_at is null
+        order by is_pinned desc, sort_order asc, created_at asc`,
+      [user.id],
+    ),
+    query<{ tracker_id: string; entry_date: string | Date; amount: string | number }>(
+      `select tracker_id, entry_date, sum(amount)::bigint as amount
+         from progress_entries
+        where user_id = $1 and deleted_at is null
+        group by tracker_id, entry_date
+        order by entry_date desc`,
+      [user.id],
+    ),
+    query<{ tracker_id: string; amount: string | number }>(
+      `select tracker_id, amount
+         from (
+           select tracker_id, amount,
+                  row_number() over (
+                    partition by tracker_id
+                    order by entry_date desc, created_at desc
+                  ) as rn
+             from progress_entries
+            where user_id = $1 and deleted_at is null
+         ) ranked
+        where rn <= 40
+        order by tracker_id, rn`,
+      [user.id],
+    ),
+  ]);
+
+  const recentMap = new Map<string, number[]>();
+  for (const row of recent) {
+    const list = recentMap.get(row.tracker_id) ?? [];
+    list.push(Number(row.amount));
+    recentMap.set(row.tracker_id, list);
+  }
+
+  return {
+    trackers: t.map(trackerFromRow),
+    dailyTotals: daily.map((row) => ({
+      trackerId: row.tracker_id,
+      entryDate: toDateKey(row.entry_date),
+      amount: Number(row.amount),
+    })),
+    recentAmounts: [...recentMap.entries()].map(([trackerId, amounts]) => ({
+      trackerId,
+      amounts,
+    })),
+  };
+}
+
+export async function listEntriesAction(): Promise<ProgressEntry[]> {
+  const user = await requireUser();
+  const rows = await listEntryRows(user.id);
+  return rows.map(entryFromRow);
+}
+
+async function listEntryRows(userId: string): Promise<EntryRow[]> {
+  return query<EntryRow>(
+    `select * from progress_entries
+      where user_id = $1 and deleted_at is null
+      order by entry_date desc, created_at desc`,
+    [userId],
+  );
+}
+
+function toDateKey(value: string | Date): string {
+  if (value instanceof Date) {
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, "0");
+    const d = String(value.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return value.slice(0, 10);
 }
 
 export async function trackerEventsAction(trackerId: string): Promise<JourneyEvent[]> {

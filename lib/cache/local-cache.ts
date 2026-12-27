@@ -1,6 +1,6 @@
 "use client";
 import { openDB, type IDBPDatabase } from "idb";
-import type { ProgressEntry, Tracker } from "@/lib/data/types";
+import type { DailyTotal, ProgressEntry, RecentTrackerAmounts, Tracker } from "@/lib/data/types";
 
 const DB_NAME = "tasbihtrack-cache";
 const DB_VERSION = 2;
@@ -72,6 +72,9 @@ export interface CachedSnapshot {
   userId: string;
   trackers: Tracker[];
   entries: ProgressEntry[];
+  dailyTotals?: DailyTotal[];
+  recentAmounts?: RecentTrackerAmounts[];
+  entriesReady?: boolean;
   cachedAt: string;
 }
 

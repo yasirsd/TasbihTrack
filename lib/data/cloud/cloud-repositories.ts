@@ -2,6 +2,8 @@
 import {
   createTrackerAction,
   deleteTrackerAction,
+  listDashboardAction,
+  listEntriesAction,
   listTrackersAction,
   reorderTrackersAction,
   trackerEventsAction,
@@ -16,7 +18,9 @@ import type {
   CreateEntryInput,
   CreateEntryResult,
   CreateTrackerInput,
+  DailyTotal,
   ProgressEntry,
+  RecentTrackerAmounts,
   Tracker,
   UpdateEntryInput,
   UpdateTrackerInput,
@@ -46,9 +50,21 @@ export interface CloudSnapshot {
   entries: ProgressEntry[];
 }
 
+export interface DashboardSnapshot {
+  trackers: Tracker[];
+  dailyTotals: DailyTotal[];
+  recentAmounts: RecentTrackerAmounts[];
+}
+
 export const cloudRepositories = {
   async list(): Promise<CloudSnapshot> {
     return guarded(() => listTrackersAction());
+  },
+  async listDashboard(): Promise<DashboardSnapshot> {
+    return guarded(() => listDashboardAction());
+  },
+  async listEntries(): Promise<ProgressEntry[]> {
+    return guarded(() => listEntriesAction());
   },
   async createTracker(input: CreateTrackerInput): Promise<Tracker> {
     return guarded(() => createTrackerAction(input));

@@ -39,6 +39,8 @@ vi.mock("@/components/data/data-context", () => ({
     return {
       trackers: trackersState.current,
       entries: entriesState.current,
+      entriesReady: true,
+      recentAmounts: [],
       loading: false,
       sync: "idle" as const,
       pendingCount: 0,
@@ -49,6 +51,7 @@ vi.mock("@/components/data/data-context", () => ({
       deleteTracker: vi.fn(),
       reorderTrackers: vi.fn(),
       updateEntry: vi.fn(),
+      ensureEntries: vi.fn(async () => undefined),
       reload: vi.fn(),
     };
   },

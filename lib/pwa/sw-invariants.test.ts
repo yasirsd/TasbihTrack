@@ -98,3 +98,22 @@ describe("Service worker — avatar cache success criteria (§3)", () => {
     expect(sw).toContain("if (url.origin !== self.location.origin) return;");
   });
 });
+
+describe("Service worker — personalized HTML is not cached", () => {
+  const sw = readSw();
+
+  it("does not precache authenticated /app routes", () => {
+    const install = sw.slice(sw.indexOf('addEventListener("install"'));
+    const installBody = install.slice(0, install.indexOf('addEventListener("activate"'));
+    expect(installBody).not.toContain("/app/dashboard");
+    expect(installBody).not.toContain("/app/history");
+    expect(installBody).not.toContain("/app/insights");
+    expect(installBody).not.toContain("/app/profile");
+  });
+
+  it("does not write /app navigations into Cache Storage", () => {
+    expect(sw).toMatch(/personalized/);
+    expect(sw).toMatch(/if \(!personalized\)/);
+    expect(sw).not.toMatch(/caches\.match\("\/app\/dashboard"\)/);
+  });
+});

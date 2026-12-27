@@ -106,6 +106,18 @@ export interface ProgressEntry {
   updatedAt: string;
 }
 
+/** Compact per-tracker daily totals used by dashboard startup. */
+export interface DailyTotal {
+  trackerId: string;
+  entryDate: string;
+  amount: number;
+}
+
+export interface RecentTrackerAmounts {
+  trackerId: string;
+  amounts: number[];
+}
+
 export interface CreateTrackerInput {
   clientId?: string;
   name: string;

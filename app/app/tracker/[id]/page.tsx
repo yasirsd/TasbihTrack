@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Focus, MoreHorizontal, Pause, Play, Plus, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import { useData } from "@/components/data/data-context";
+import { useEnsureEntries } from "@/components/data/use-ensure-entries";
 import { useAddSheet } from "@/components/navigation/add-sheet-context";
 import { computeTrackerStats, groupByDay } from "@/lib/calculations/progress";
 import { computePace } from "@/lib/calculations/pace";
@@ -44,7 +45,8 @@ type Tab = "activity" | "journey" | "calendar";
 export default function TrackerDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { trackers, entries, updateTracker, deleteTracker } = useData();
+  const { trackers, entries, loading, sync, updateTracker, deleteTracker } = useData();
+  const entriesReady = useEnsureEntries();
   const { openAdd } = useAddSheet();
   const { toast } = useToast();
   const [editOpen, setEditOpen] = React.useState(false);
@@ -62,6 +64,14 @@ export default function TrackerDetailPage() {
   const grouped = React.useMemo(() => groupByDay(trackerEntries), [trackerEntries]);
 
   if (!tracker) {
+    if (loading) {
+      return (
+        <div className="space-y-4">
+          <div className="clay-skeleton h-40 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
+          <div className="clay-skeleton h-64 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
+        </div>
+      );
+    }
     return (
       <div className="grid min-h-[40vh] place-items-center text-center">
         <div className="space-y-3">
@@ -71,6 +81,25 @@ export default function TrackerDetailPage() {
             <Link href="/app/dashboard"><ArrowLeft className="h-4 w-4" /> Back to Home</Link>
           </Button>
         </div>
+      </div>
+    );
+  }
+
+  if (!entriesReady) {
+    if (sync === "offline") {
+      return (
+        <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">
+          <p className="text-base font-medium">This goal needs a connection.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Full entry details load after the compact dashboard snapshot.
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-4">
+        <div className="clay-skeleton h-40 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
+        <div className="clay-skeleton h-64 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
       </div>
     );
   }

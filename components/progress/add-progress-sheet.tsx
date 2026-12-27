@@ -41,7 +41,7 @@ export function AddProgressSheet({
   onOpenChange: (open: boolean) => void;
   initialTrackerId?: string;
 }) {
-  const { trackers, entries, addEntry, deleteEntry } = useData();
+  const { trackers, entries, recentAmounts, addEntry, deleteEntry, ensureEntries } = useData();
   const { toast } = useToast();
   const { celebrate } = useCelebration();
 
@@ -81,11 +81,28 @@ export function AddProgressSheet({
 
   const selected = trackers.find((t) => t.id === trackerId);
   const numeric = Number(amount);
-  const quickAmounts = React.useMemo(
-    () =>
-      smartQuickAmounts(selected ? entries.filter((e) => e.trackerId === selected.id) : []),
-    [entries, selected],
-  );
+  React.useEffect(() => {
+    if (open) void ensureEntries().catch(() => undefined);
+  }, [open, ensureEntries]);
+
+  const quickAmounts = React.useMemo(() => {
+    if (!selected) return smartQuickAmounts([]);
+    const recent = recentAmounts.find((row) => row.trackerId === selected.id)?.amounts ?? [];
+    if (recent.length > 0) {
+      return smartQuickAmounts(
+        recent.map((amount, index) => ({
+          id: `${selected.id}-recent-${index}`,
+          userId: selected.userId,
+          trackerId: selected.id,
+          amount,
+          entryDate: "1970-01-01",
+          createdAt: "1970-01-01T00:00:00.000Z",
+          updatedAt: "1970-01-01T00:00:00.000Z",
+        })),
+      );
+    }
+    return smartQuickAmounts(entries.filter((e) => e.trackerId === selected.id));
+  }, [entries, recentAmounts, selected]);
 
   async function submit() {
     if (!selected || !Number.isFinite(numeric) || numeric <= 0 || submitting) return;

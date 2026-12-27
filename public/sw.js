@@ -9,7 +9,7 @@
  * current app shell VERSION nor the current AVATAR_CACHE_NAME is
  * dropped. That's how the pre-Phase-6 "tasbih-v1" cache and any
  * previous dapvatar version's cache get cleaned up automatically. */
-const VERSION = "1011-v5";
+const VERSION = "1011-v6";
 /* 1011 curated avatar asset set version. Bumping this string picks a
  * fresh cache namespace so upgraded assets can never conflict with
  * cached bytes from a previous version. */
@@ -37,10 +37,6 @@ self.addEventListener("install", (event) => {
         cache
           .addAll([
             "/",
-            "/app/dashboard",
-            "/app/history",
-            "/app/insights",
-            "/app/profile",
             "/manifest.webmanifest",
             "/icons/favicon.svg",
             "/icons/apple-touch-icon-v2-180.png",
@@ -126,20 +122,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* App-shell navigations — network first, cache fallback. Never touches
-   * authenticated JSON / Server Actions (those are POST). */
+  /* App-shell navigations — network first. Personalized /app HTML is never
+   * written to Cache Storage, so one account cannot receive another
+   * account's cached shell. Public "/" may still be cached. */
   if (req.mode === "navigate") {
+    const personalized = url.pathname === "/app" || url.pathname.startsWith("/app/");
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          if (!personalized) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() =>
-          caches.match(req).then(
-            (cached) => cached || caches.match("/app/dashboard") || caches.match("/"),
-          ),
+          caches.match(req).then((cached) => cached || caches.match("/")),
         ),
     );
     return;
