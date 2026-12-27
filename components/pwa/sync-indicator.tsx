@@ -26,7 +26,7 @@ export function SyncIndicator() {
 
   const label =
     pendingCount > 0
-      ? `${pendingCount} pending`
+      ? `${sync === "offline" ? "Offline · " : ""}${pendingCount} pending`
       : sync === "syncing"
         ? "Syncing…"
         : sync === "error"
@@ -49,7 +49,7 @@ export function SyncIndicator() {
               <RefreshCw className={`h-3.5 w-3.5 ${sync === "syncing" ? "animate-spin" : ""}`} />
             )}
             {label}
-            {failedCount > 0 && (
+            {failedCount > 0 && sync !== "offline" && (
               <button className="pointer-events-auto min-h-11 underline" onClick={() => void retryPending()}>
                 Retry {failedCount} failed
               </button>

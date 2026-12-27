@@ -1,9 +1,11 @@
 "use client";
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { useData } from "@/components/data/data-context";
 import { WifiOff } from "lucide-react";
 
 export function OfflineIndicator() {
+  const { pendingCount } = useData();
   const [offline, setOffline] = React.useState(false);
 
   React.useEffect(() => {
@@ -20,7 +22,7 @@ export function OfflineIndicator() {
 
   return (
     <AnimatePresence>
-      {offline && (
+      {offline && pendingCount === 0 && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}

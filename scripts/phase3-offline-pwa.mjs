@@ -468,6 +468,8 @@ async function main() {
     await navigate(cdp, BASE+"/app/dashboard");
     await new Promise((r) => setTimeout(r, 1500));
     const afterReload = await pageState(cdp);
+    report.checks.singleOfflineNotice = /offline · 1 pending/i.test(afterReload.text) &&
+      !/changes are saved on this device/i.test(afterReload.text);
     const queueAfterReload = await idbDump(cdp);
     report.checks.offlineDelta = (await readToday()) - initialToday;
     const shot=await cdp.send("Page.captureScreenshot",{format:"png"});
@@ -637,7 +639,7 @@ async function main() {
     const checks = report.checks;
     report.reactExceptions = pageErrors.filter(e=>/Minified React|Uncaught/.test(e)).length;
     report.pass = [
-      !report.reactExceptions, checks.offlineDelta===2, checks.reconnectDelta===2, checks.reloadDelta===4,
+      checks.singleOfflineNotice, !report.reactExceptions, checks.offlineDelta===2, checks.reconnectDelta===2, checks.reloadDelta===4,
       checks.installedPwaOnline.dashboardVisible, onlineCaches.controller,
       checks.noPersonalizedHtmlInSharedCaches.pass, checks.offlineReload.queuePreserved,
       checks.offlineReload.dashboardVisible, checks.reconnectSync.pass, checks.duplicateSubmissionPrevention.pass,
