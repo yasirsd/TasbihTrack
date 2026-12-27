@@ -5,7 +5,7 @@ import { CloudOff, RefreshCw } from "lucide-react";
 import { useData } from "@/components/data/data-context";
 
 export function SyncIndicator() {
-  const { sync, pendingCount } = useData();
+  const { sync, pendingCount, failedCount, retryPending } = useData();
   const [visible, setVisible] = React.useState(false);
 
   React.useEffect(() => {
@@ -49,6 +49,11 @@ export function SyncIndicator() {
               <RefreshCw className={`h-3.5 w-3.5 ${sync === "syncing" ? "animate-spin" : ""}`} />
             )}
             {label}
+            {failedCount > 0 && (
+              <button className="pointer-events-auto min-h-11 underline" onClick={() => void retryPending()}>
+                Retry {failedCount} failed
+              </button>
+            )}
           </div>
         </motion.div>
       )}

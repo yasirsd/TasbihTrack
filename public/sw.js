@@ -9,7 +9,7 @@
  * current app shell VERSION nor the current AVATAR_CACHE_NAME is
  * dropped. That's how the pre-Phase-6 "tasbih-v1" cache and any
  * previous dapvatar version's cache get cleaned up automatically. */
-const VERSION = "1011-v6";
+const VERSION = "1011-v8";
 /* 1011 curated avatar asset set version. Bumping this string picks a
  * fresh cache namespace so upgraded assets can never conflict with
  * cached bytes from a previous version. */
@@ -36,7 +36,7 @@ self.addEventListener("install", (event) => {
       .then((cache) =>
         cache
           .addAll([
-            "/",
+            new Request("/offline", { credentials: "omit", redirect: "error" }),
             "/manifest.webmanifest",
             "/icons/favicon.svg",
             "/icons/apple-touch-icon-v2-180.png",
@@ -44,7 +44,12 @@ self.addEventListener("install", (event) => {
             "/icons/icon-v2-512.png",
             "/icons/icon-maskable-v2-512.png",
           ])
-          .catch(() => undefined),
+          .then(async () => {
+            // Preload the generic fallback's scripts even on first install.
+            const html = await (await cache.match("/offline")).text();
+            const assets = new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.(?:js|css))"/g)].map(m => m[1]));
+            await cache.addAll([...assets]);
+          }),
       ),
   );
   self.skipWaiting();
@@ -122,24 +127,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* App-shell navigations — network first. Personalized /app HTML is never
-   * written to Cache Storage, so one account cannot receive another
-   * account's cached shell. Public "/" may still be cached. */
+  // Never persist personalized HTML or follow a session redirect into a cache.
   if (req.mode === "navigate") {
     const personalized = url.pathname === "/app" || url.pathname.startsWith("/app/");
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (!personalized) {
-            const copy = res.clone();
-            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() =>
-          caches.match(req).then((cached) => cached || caches.match("/")),
-        ),
-    );
+    event.respondWith(fetch(req).catch(async () => {
+      if (!personalized) return Response.error();
+      const cache = await caches.open(VERSION);
+      return (await cache.match("/offline")) || Response.error();
+    }));
     return;
   }
 
@@ -155,6 +150,7 @@ self.addEventListener("fetch", (event) => {
           cached ||
           fetch(req)
             .then((res) => {
+              if (!res.ok || res.redirected) return res;
               const copy = res.clone();
               caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
               return res;

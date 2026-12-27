@@ -4,10 +4,10 @@ import * as React from "react";
 import { useData } from "@/components/data/data-context";
 
 /** Load full entry rows only on screens that need history-level detail. */
-export function useEnsureEntries(): boolean {
-  const { ensureEntries, entriesReady } = useData();
+export function useEnsureEntries(trackerId?: string): boolean {
+  const { ensureEntries, entriesReady, readyTracker, loading } = useData();
   React.useEffect(() => {
-    void ensureEntries().catch(() => undefined);
-  }, [ensureEntries]);
-  return entriesReady;
+    if (!loading) void ensureEntries(trackerId).catch(() => undefined);
+  }, [ensureEntries, trackerId, loading, entriesReady, readyTracker]);
+  return entriesReady || (!!trackerId && readyTracker === trackerId);
 }

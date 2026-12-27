@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <DataProvider>
+    <DataProvider key={session.user.id}>
      <MigrationProvider>
       <CelebrationProvider>
       <AddSheetContext.Provider

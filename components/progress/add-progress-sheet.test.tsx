@@ -171,6 +171,22 @@ describe("AddProgressSheet — draft state survives data refreshes", () => {
     fireEvent.change(input, { target: { value: "1a2b3c" } });
     expect(input.value).toBe("123");
   });
+
+  it("selects a goal when trackers arrive after the sheet is already open", () => {
+    trackersState.current = [];
+    const { getByLabelText, getByText } = render(<Harness open />);
+    const input = getByLabelText("Amount") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "7" } });
+    expect((getByText("Add 7") as HTMLButtonElement).disabled).toBe(true);
+
+    act(() => {
+      trackersState.current = [{ id: "t1", name: "Durood Shareef", status: "active" }];
+      setStateBumper.current?.();
+    });
+
+    expect(input.value).toBe("7");
+    expect((getByText("Add 7") as HTMLButtonElement).disabled).toBe(false);
+  });
 });
 
 describe("AddProgressSheet — stable submission UUID (P0 idempotency)", () => {
@@ -198,6 +214,19 @@ describe("AddProgressSheet — stable submission UUID (P0 idempotency)", () => {
     const secondId = addEntryMock.mock.calls[1][0].clientId;
     expect(firstId).toBeTruthy();
     expect(secondId).toBe(firstId);
+  });
+
+  it("synchronous double-click records a single add", async () => {
+    addEntryMock.mockImplementation(
+      () => new Promise((res) => setTimeout(() => res({ entry: { id: "server-id" }, newMilestones: [], completed: false }), 30)),
+    );
+    const { getByLabelText, getByText } = render(<Harness open />);
+    fireEvent.change(getByLabelText("Amount"), { target: { value: "1000" } });
+    const btn = getByText("Add 1,000");
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(addEntryMock).toHaveBeenCalledTimes(1);
   });
 
   it("rapid double-tap while pending is prevented", async () => {

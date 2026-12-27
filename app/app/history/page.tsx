@@ -42,6 +42,7 @@ export default function HistoryPage() {
     () => (filter === "all" ? entries : entries.filter((e) => e.trackerId === filter)),
     [entries, filter],
   );
+  const [visibleDays, setVisibleDays] = React.useState(7);
   const groups = React.useMemo(() => groupByDay(filtered), [filtered]);
   const trackerMap = React.useMemo(
     () => new Map(trackers.map((t) => [t.id, t])),
@@ -109,7 +110,7 @@ export default function HistoryPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {groups.map((g) => (
+          {groups.slice(0, visibleDays).map((g) => (
             <section key={g.key}>
               <div className="mb-2 flex items-baseline justify-between px-1">
                 <h2 className="text-sm font-medium">{formatRelativeDate(g.key)}</h2>
@@ -126,6 +127,11 @@ export default function HistoryPage() {
               </ul>
             </section>
           ))}
+          {groups.length > visibleDays && (
+            <button className="clay-chip min-h-12 w-full rounded-full" onClick={() => setVisibleDays(n => n + 7)}>
+              Show older days
+            </button>
+          )}
         </div>
       )}
     </div>

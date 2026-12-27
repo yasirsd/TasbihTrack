@@ -114,6 +114,8 @@ describe("Service worker — personalized HTML is not cached", () => {
   it("does not write /app navigations into Cache Storage", () => {
     expect(sw).toMatch(/personalized/);
     expect(sw).toMatch(/if \(!personalized\)/);
+    expect(sw).toContain('credentials: "omit", redirect: "error"');
+    expect(sw.slice(sw.indexOf('if (req.mode === "navigate")'), sw.indexOf("/* Framework"))).not.toContain(".put(");
     expect(sw).not.toMatch(/caches\.match\("\/app\/dashboard"\)/);
   });
 });

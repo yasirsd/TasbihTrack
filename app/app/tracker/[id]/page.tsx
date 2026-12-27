@@ -46,7 +46,7 @@ export default function TrackerDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { trackers, entries, loading, sync, updateTracker, deleteTracker } = useData();
-  const entriesReady = useEnsureEntries();
+  const entriesReady = useEnsureEntries(params.id);
   const { openAdd } = useAddSheet();
   const { toast } = useToast();
   const [editOpen, setEditOpen] = React.useState(false);

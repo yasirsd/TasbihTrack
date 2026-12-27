@@ -41,7 +41,7 @@ export function AddProgressSheet({
   onOpenChange: (open: boolean) => void;
   initialTrackerId?: string;
 }) {
-  const { trackers, entries, recentAmounts, addEntry, deleteEntry, ensureEntries } = useData();
+  const { trackers, entries, recentAmounts, addEntry, deleteEntry } = useData();
   const { toast } = useToast();
   const { celebrate } = useCelebration();
 
@@ -55,6 +55,7 @@ export function AddProgressSheet({
   const [note, setNote] = React.useState("");
   const [trackerId, setTrackerId] = React.useState<string | undefined>(initialTrackerId);
   const [submitting, setSubmitting] = React.useState(false);
+  const submittingRef = React.useRef(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const scrollRootRef = React.useRef<HTMLDivElement>(null);
   useEnsureFocusVisible(scrollRootRef);
@@ -76,14 +77,24 @@ export function AddProgressSheet({
     setDateKey(todayKey());
     setTrackerId(initialTrackerIdRef.current ?? activeRef.current[0]?.id);
     setSubmitting(false);
+    submittingRef.current = false;
     submissionIdRef.current = mintUuid();
   }, [open]);
 
+  // If the sheet opens before trackers finish loading, keep the draft
+  // intact and select the first available goal once the list arrives.
+  React.useEffect(() => {
+    if (!open) return;
+    setTrackerId((current) => {
+      if (current && active.some((tracker) => tracker.id === current)) return current;
+      const preferred = initialTrackerIdRef.current;
+      if (preferred && active.some((tracker) => tracker.id === preferred)) return preferred;
+      return active[0]?.id;
+    });
+  }, [open, active]);
+
   const selected = trackers.find((t) => t.id === trackerId);
   const numeric = Number(amount);
-  React.useEffect(() => {
-    if (open) void ensureEntries().catch(() => undefined);
-  }, [open, ensureEntries]);
 
   const quickAmounts = React.useMemo(() => {
     if (!selected) return smartQuickAmounts([]);
@@ -105,7 +116,8 @@ export function AddProgressSheet({
   }, [entries, recentAmounts, selected]);
 
   async function submit() {
-    if (!selected || !Number.isFinite(numeric) || numeric <= 0 || submitting) return;
+    if (!selected || !Number.isFinite(numeric) || numeric <= 0 || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     const draft = { amount: numeric, entryDate: dateKey, note: note.trim() || undefined };
     const submissionId = submissionIdRef.current ?? mintUuid();
@@ -141,6 +153,7 @@ export function AddProgressSheet({
     } catch (e) {
       toast({ title: "Couldn't save", description: (e as Error).message, tone: "destructive" });
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
