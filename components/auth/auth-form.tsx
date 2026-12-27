@@ -34,7 +34,15 @@ export function AuthForm({
 }: {
   onModeChange?: (mode: Mode) => void;
 }) {
-  const { service } = useAuth();
+  const { service, session } = useAuth();
+  React.useEffect(() => {
+    if (!session) return;
+    // Recover if the client transition was interrupted after cookie issuance.
+    const timer = window.setTimeout(() => {
+      if (location.pathname === "/") location.replace("/app/dashboard");
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [session]);
   const [mode, setModeState] = React.useState<Mode>("signIn");
   const setMode = React.useCallback(
     (m: Mode) => {

@@ -40,6 +40,7 @@ export const profileUpdateSchema = z.object({
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 
 export interface AuthPublicUser {
+  expiresAt?: number;
   id: string;
   username: string;
   createdAt: string;

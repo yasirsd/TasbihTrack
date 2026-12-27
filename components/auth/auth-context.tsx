@@ -1,4 +1,5 @@
 "use client";
+import type { AuthPublicUser } from "@/lib/server/actions/auth-schemas";
 import * as React from "react";
 import { CloudAuthService } from "@/lib/auth/cloud-auth-service";
 import type { AuthService, AuthSession } from "@/lib/auth/types";
@@ -12,8 +13,8 @@ interface AuthContextValue {
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [service] = React.useState<AuthService>(() => new CloudAuthService());
+export function AuthProvider({ initialUser, children }: { initialUser?: AuthPublicUser | null; children: React.ReactNode }) {
+  const [service] = React.useState<AuthService>(() => new CloudAuthService(initialUser));
   const [session, setSession] = React.useState<AuthSession | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [nonce, setNonce] = React.useState(0);
@@ -22,16 +23,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     service
       .init()
-      .then((s) => {
+      .then(() => {
         if (!mounted) return;
-        setSession(s);
+        setSession(service.currentSession());
       })
       .finally(() => {
         if (mounted) setLoading(false);
       });
+    const onOnline = () => {
+      if (!service.currentSession()) void service.init();
+    };
+    window.addEventListener("online", onOnline);
     const unsub = service.onChange((s) => setSession(s));
     return () => {
       mounted = false;
+      window.removeEventListener("online", onOnline);
       unsub();
     };
   }, [service, nonce]);

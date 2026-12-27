@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/server/session";
 import { WelcomeShell } from "@/components/auth/welcome-shell";
@@ -12,6 +13,8 @@ import { WelcomeShell } from "@/components/auth/welcome-shell";
  */
 export default async function WelcomePage() {
   const user = await getCurrentUser().catch(() => null);
-  if (user) redirect("/app/dashboard");
+  // Setting the login cookie re-renders this page during the action.
+  // The form owns that navigation. Avoid a competing Flight redirect.
+  if (user && !(await headers()).has("next-action")) redirect("/app/dashboard");
   return <WelcomeShell />;
 }

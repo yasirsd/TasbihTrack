@@ -116,8 +116,8 @@ export default function ProfilePage() {
   }
 
   async function handleSignOut() {
+    // AppShell redirects once the session has been cleared.
     await service.signOut();
-    router.replace("/");
   }
 
   return (

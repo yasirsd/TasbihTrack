@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { currentUserAction } from "@/lib/server/actions/auth-actions";
 import { AppProviders } from "@/components/providers";
 import { readAppearanceCookie } from "@/lib/appearance/cookie";
 import { makePrepaintScript } from "@/lib/appearance/prepaint-script";
@@ -62,7 +63,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const appearance = await readAppearanceCookie();
+  const [appearance, auth] = await Promise.all([readAppearanceCookie(), currentUserAction()]);
   const prepaint = makePrepaintScript(appearance);
   return (
     <html
@@ -79,7 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: prepaint }} />
       </head>
       <body className="font-sans antialiased">
-        <AppProviders appearance={appearance}>{children}</AppProviders>
+        <AppProviders initialUser={auth.user ?? null} appearance={appearance}>{children}</AppProviders>
       </body>
     </html>
   );

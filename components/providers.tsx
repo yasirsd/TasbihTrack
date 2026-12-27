@@ -1,4 +1,5 @@
 "use client";
+import type { AuthPublicUser } from "@/lib/server/actions/auth-schemas";
 import * as React from "react";
 import { ThemeProvider } from "next-themes";
 import { ToastProvider } from "@/components/ui/toast";
@@ -9,9 +10,11 @@ import type { Appearance } from "@/lib/appearance/types";
 import { KeyboardScope } from "@/components/keyboard-scope";
 
 export function AppProviders({
+  initialUser,
   appearance,
   children,
 }: {
+  initialUser?: AuthPublicUser | null;
   appearance: Appearance;
   children: React.ReactNode;
 }) {
@@ -23,7 +26,7 @@ export function AppProviders({
       disableTransitionOnChange
     >
       <ToastProvider>
-        <AuthProvider>
+        <AuthProvider initialUser={initialUser}>
           <AppearanceProvider initial={appearance}>
             <KeyboardScope />
             {children}

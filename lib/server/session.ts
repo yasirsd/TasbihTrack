@@ -16,6 +16,7 @@ interface DbSession {
   user_id: string;
   expires_at: string;
   touch_due: boolean;
+  remembered: boolean;
 }
 
 interface DbUser {
@@ -34,6 +35,7 @@ interface DbUser {
 const LAST_SEEN_WRITE_INTERVAL_SQL = "15 minutes";
 
 export interface AuthenticatedUser {
+  expiresAt?: number;
   id: string;
   username: string;
   createdAt: string;
@@ -75,7 +77,7 @@ function cookieOptions(expires: Date, remember: boolean) {
 export async function createSession(
   userId: string,
   options?: { rememberMe?: boolean; client?: PoolClient },
-): Promise<string> {
+): Promise<number | undefined> {
   const remember = options?.rememberMe ?? true;
   const client = options?.client;
   const token = generateToken();
@@ -98,7 +100,7 @@ export async function createSession(
 
   const jar = await cookies();
   jar.set(COOKIE_NAME, token, cookieOptions(expires, remember));
-  return token;
+  return remember ? expires.getTime() : undefined;
 }
 
 export async function destroyCurrentSession(): Promise<void> {
@@ -130,6 +132,7 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
   const tokenHash = hashToken(raw);
   const row = await queryOne<DbSession & { user: DbUser }>(
     `select s.id, s.user_id, s.expires_at,
+            s.expires_at > s.created_at + interval '2 days' as remembered,
             s.last_seen_at < now() - ($2)::interval as touch_due,
             u.id as u_id, u.username,
             u.preferences, u.created_at as u_created_at, u.updated_at as u_updated_at,
@@ -154,6 +157,7 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
   const gender = u.gender as AuthenticatedUser["gender"];
   return {
     id: String(u.u_id),
+    expiresAt: row.remembered ? new Date(row.expires_at).getTime() : undefined,
     username: String(u.username),
     createdAt: String(u.u_created_at),
     updatedAt: String(u.u_updated_at),

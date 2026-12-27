@@ -39,6 +39,7 @@ import {
 function toPublic(u: AuthenticatedUser): AuthPublicUser {
   return {
     id: u.id,
+    expiresAt: u.expiresAt,
     username: u.username,
     createdAt: u.createdAt,
     updatedAt: u.updatedAt,
@@ -96,14 +97,15 @@ export async function registerAction(
         ],
       );
       const user = insert.rows[0];
-      await createSession(user.id, { rememberMe, client });
-      return user;
+      const expiresAt = await createSession(user.id, { rememberMe, client });
+      return { ...user, expiresAt };
     });
     return {
       ok: true,
       user: {
         id: row.id,
         username: row.username,
+        expiresAt: row.expiresAt,
         createdAt: String(row.created_at),
         updatedAt: String(row.updated_at),
         preferences: (row.preferences ?? {}) as UserPreferences,
@@ -174,12 +176,13 @@ export async function loginAction(
   if (!ok || !row) {
     return { ok: false, code: "invalid_credentials", error: "Username or password is incorrect." };
   }
-  await createSession(row.id, { rememberMe });
+  const expiresAt = await createSession(row.id, { rememberMe });
   return {
     ok: true,
     user: {
       id: row.id,
       username: row.username,
+      expiresAt,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       preferences: row.preferences ?? {},

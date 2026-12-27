@@ -97,6 +97,25 @@ export async function clearSnapshot(userId: string): Promise<void> {
   }
 }
 
+const SESSION_CACHE_KEY = "session:last";
+
+export async function writeCachedSession(session: unknown): Promise<void> {
+  await put(SESSION_CACHE_KEY, session);
+}
+
+export async function readCachedSession<T>(): Promise<T | null> {
+  return ((await get<T>(SESSION_CACHE_KEY)) ?? null) as T | null;
+}
+
+export async function clearCachedSession(): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.delete("cache", SESSION_CACHE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 // =========================
 // Write queue (offline)
 // =========================

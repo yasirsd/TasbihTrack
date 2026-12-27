@@ -8,6 +8,7 @@ import type {
 export interface AuthSession {
   user: PublicUser;
   startedAt: string;
+  expiresAt?: number;
 }
 
 export interface AuthResult {
