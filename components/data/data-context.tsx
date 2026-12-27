@@ -197,6 +197,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         try {
           const version = dataVersion.current;
           const snap = await cloudRepositories.listDashboard();
+          // Another tab can replace the shared session cookie between requests.
+          if (snap.trackers.some(tracker => tracker.userId !== userId)) {
+            await service.init();
+            return;
+          }
           if (version !== dataVersion.current || service.currentSession()?.user.id !== userId) {
             setSync(isOnline() ? "idle" : "offline");
             return;
@@ -244,6 +249,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const version = dataVersion.current;
     const run = (async () => {
       const rows = await cloudRepositories.listEntries(trackerId);
+      if (rows.some(row => row.userId !== userId)) {
+        await service.init();
+        return;
+      }
       if (version !== dataVersion.current || service.currentSession()?.user.id !== userId) return;
       if (trackerId) {
         commitEntries(prev => [...rows, ...prev.filter(e => e.trackerId !== trackerId)]);
@@ -471,14 +480,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const enqueueLocal = async () => {
         try {
           await enqueueWrite({
-          id,
-          userId,
-          trackerId: input.trackerId,
-          amount: optimistic.amount,
-          entryDate: optimistic.entryDate,
-          note: optimistic.note,
-          createdAt: now,
-          attempts: 0,
+            id,
+            userId,
+            trackerId: input.trackerId,
+            amount: optimistic.amount,
+            entryDate: optimistic.entryDate,
+            note: optimistic.note,
+            createdAt: now,
+            attempts: 0,
           });
         } catch (error) {
           commitEntries(prev => prev.filter(e => e.id !== id));

@@ -172,6 +172,16 @@ describe("AddProgressSheet — draft state survives data refreshes", () => {
     expect(input.value).toBe("123");
   });
 
+  it("preserves a paused goal explicitly opened from its card", async () => {
+    trackersState.current.push({ id: "paused", name: "Paused goal", status: "paused" });
+    const { getByLabelText, getByText } = render(
+      <AddProgressSheet open onOpenChange={() => undefined} initialTrackerId="paused" />,
+    );
+    fireEvent.change(getByLabelText("Amount"), { target: { value: "7" } });
+    await act(async () => { fireEvent.click(getByText("Add 7")); });
+    expect(addEntryMock).toHaveBeenCalledWith(expect.objectContaining({ trackerId: "paused", amount: 7 }));
+  });
+
   it("selects a goal when trackers arrive after the sheet is already open", () => {
     trackersState.current = [];
     const { getByLabelText, getByText } = render(<Harness open />);

@@ -46,8 +46,10 @@ export function AddProgressSheet({
   const { celebrate } = useCelebration();
 
   const active = React.useMemo(
-    () => trackers.filter((t) => t.status === "active" || t.status === "completed"),
-    [trackers],
+    () => trackers.filter((t) =>
+      t.status === "active" || t.status === "completed" || t.id === initialTrackerId
+    ),
+    [trackers, initialTrackerId],
   );
 
   const [amount, setAmount] = React.useState("");
@@ -85,12 +87,8 @@ export function AddProgressSheet({
   // intact and select the first available goal once the list arrives.
   React.useEffect(() => {
     if (!open) return;
-    setTrackerId((current) => {
-      if (current && active.some((tracker) => tracker.id === current)) return current;
-      const preferred = initialTrackerIdRef.current;
-      if (preferred && active.some((tracker) => tracker.id === preferred)) return preferred;
-      return active[0]?.id;
-    });
+    // Never redirect an existing draft to a different goal on refresh.
+    setTrackerId(current => current ?? initialTrackerIdRef.current ?? active[0]?.id);
   }, [open, active]);
 
   const selected = trackers.find((t) => t.id === trackerId);

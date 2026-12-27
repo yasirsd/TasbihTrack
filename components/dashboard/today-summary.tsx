@@ -44,7 +44,7 @@ export function TodaySummary({
           ? activeGoals > 0
             ? "Add your first entry for today when you're ready."
             : "Create a goal to begin tracking."
-          : `across ${goalCount} of ${activeGoals} ${activeGoals === 1 ? "goal" : "goals"}`}
+          : `across ${goalCount} ${goalCount === 1 ? "goal" : "goals"}`}
       </p>
     </motion.div>
   );
