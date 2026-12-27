@@ -1,6 +1,7 @@
 "use server";
 
 import "server-only";
+import { boundedArray } from "./bounded-array";
 import { z } from "zod";
 import { withTransaction } from "@/lib/server/db";
 import { requireUser, AuthError } from "@/lib/server/session";
@@ -47,8 +48,8 @@ const LOCAL_MIGRATION_MAX_ENTRIES = 100_000;
 
 const localPayloadSchema = z.object({
   usernameNormalized: z.string().max(20),
-  trackers: z.array(localTrackerSchema).max(LOCAL_MIGRATION_MAX_TRACKERS),
-  entries: z.array(localEntrySchema).max(LOCAL_MIGRATION_MAX_ENTRIES),
+  trackers: boundedArray(localTrackerSchema, LOCAL_MIGRATION_MAX_TRACKERS),
+  entries: boundedArray(localEntrySchema, LOCAL_MIGRATION_MAX_ENTRIES),
 });
 
 export type LocalMigrationPayload = z.infer<typeof localPayloadSchema>;

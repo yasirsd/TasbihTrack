@@ -78,6 +78,11 @@ describe("local isolated database safeguards", () => {
     ).toBe(false);
   });
 
+  it("rejects port changes and connection parameter overrides", () => {
+    expect(isLocalIsolatedDatabaseUrl(localUrl.replace("55432", "5432"))).toBe(false);
+    expect(isLocalIsolatedDatabaseUrl(localUrl + "?host=elsewhere")).toBe(false);
+  });
+
   it("flags Supabase hosts as production-like", () => {
     expect(isRemoteProductionLikeUrl(supabaseUrl)).toBe(true);
     expect(isRemoteProductionLikeUrl(localUrl)).toBe(false);

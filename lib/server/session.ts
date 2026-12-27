@@ -15,6 +15,7 @@ interface DbSession {
   id: string;
   user_id: string;
   expires_at: string;
+  touch_due: boolean;
 }
 
 interface DbUser {
@@ -129,6 +130,7 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
   const tokenHash = hashToken(raw);
   const row = await queryOne<DbSession & { user: DbUser }>(
     `select s.id, s.user_id, s.expires_at,
+            s.last_seen_at < now() - ($2)::interval as touch_due,
             u.id as u_id, u.username,
             u.preferences, u.created_at as u_created_at, u.updated_at as u_updated_at,
             u.first_name, u.last_name, u.gender, u.avatar_config
@@ -137,13 +139,10 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
       where s.token_hash = $1
         and s.expires_at > now()
       limit 1`,
-    [tokenHash],
+    [tokenHash, LAST_SEEN_WRITE_INTERVAL_SQL],
   );
-  if (!row) {
-    jar.delete(COOKIE_NAME);
-    return null;
-  }
-  void query(
+  if (!row) return null;
+  if (row.touch_due) void query(
     `update sessions
         set last_seen_at = now()
       where token_hash = $1

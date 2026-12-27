@@ -3,6 +3,7 @@
 // Extracted from `backup-actions.ts` so it can be imported by tests without
 // pulling in the `"server-only"` module. The server action re-exports it so
 // there is exactly one source of truth for the schema.
+import { boundedArray } from "./bounded-array";
 import { z } from "zod";
 
 export const BACKUP_VERSION = 2;
@@ -14,8 +15,7 @@ export const BACKUP_MAX_ENTRIES = 100_000;
 export const backupPayloadSchema = z.object({
   version: z.literal(BACKUP_VERSION),
   exportedAt: z.string(),
-  trackers: z
-    .array(
+  trackers: boundedArray(
       z.object({
         externalId: z.string().optional(),
         name: z.string().min(1).max(120),
@@ -30,10 +30,9 @@ export const backupPayloadSchema = z.object({
         startedAt: z.string().optional(),
         completedAt: z.string().optional(),
       }),
-    )
-    .max(BACKUP_MAX_TRACKERS),
-  entries: z
-    .array(
+      BACKUP_MAX_TRACKERS,
+    ),
+  entries: boundedArray(
       z.object({
         trackerExternalId: z.string(),
         amount: z.number().int().positive(),
@@ -41,8 +40,8 @@ export const backupPayloadSchema = z.object({
         note: z.string().max(500).optional(),
         createdAt: z.string().optional(),
       }),
-    )
-    .max(BACKUP_MAX_ENTRIES),
+      BACKUP_MAX_ENTRIES,
+    ),
 });
 
 export type CloudBackupPayload = z.infer<typeof backupPayloadSchema>;
