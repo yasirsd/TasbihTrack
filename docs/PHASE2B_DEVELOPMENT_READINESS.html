@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1011 Tracker — Phase 2B Development Readiness</title>
+  <style>
+    :root {
+      --bg: #f6f4ef; --ink: #1c1917; --muted: #57534e; --card: #fffdf9;
+      --line: #e7e5e4; --brand: #9f1239; --ok: #166534; --ok-bg: #f0fdf4;
+      --warn: #92400e; --warn-bg: #fffbeb; --bad: #9f1239; --bad-bg: #fff1f2;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.55 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+    header.hero { background: linear-gradient(160deg, #1c1917 0%, #44403c 55%, #9f1239 140%); color: #fafaf9; padding: 40px 24px 32px; }
+    header.hero .wrap, main, footer .wrap { max-width: 1080px; margin: 0 auto; }
+    header.hero h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: -0.03em; }
+    header.hero p { margin: 0; color: #e7e5e4; max-width: 46rem; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill { border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 4px 10px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+    main { padding: 28px 24px 64px; }
+    nav.toc, section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 18px; }
+    nav.toc ol { margin: 0; padding-left: 1.2rem; columns: 2; }
+    nav.toc a { color: var(--brand); text-decoration: none; }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px; vertical-align: top; overflow-wrap: anywhere; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .tag { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+    .ok { background: var(--ok-bg); color: var(--ok); }
+    .partial { background: var(--warn-bg); color: var(--warn); }
+    .bad { background: var(--bad-bg); color: var(--bad); }
+    .callout { border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
+    .callout.warn { background: var(--warn-bg); color: var(--warn); }
+    .callout.bad { background: var(--bad-bg); color: var(--bad); }
+    code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+    pre { background: #1c1917; color: #fafaf9; padding: 12px 14px; border-radius: 12px; overflow: auto; }
+    footer { padding: 0 24px 40px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 720px) { nav.toc ol { columns: 1; } }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <h1>1011 Tracker — Phase 2B Development Readiness</h1>
+      <p>Remaining independent readiness work after the owner environment confirmation. Isolated local PostgreSQL, owner utilities, security patches, and local benchmarks. Nothing was pushed or deployed.</p>
+      <div class="meta">
+        <span class="pill">27 December 2026</span>
+        <span class="pill">Phase 2B not complete</span>
+        <span class="pill">Local only</span>
+        <span class="pill">bom1 pin kept</span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="callout bad">Phase 2B is not declared complete. Production schema checks, the first production dump, and any deploy remain owner actions.</div>
+    <nav class="toc">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#a">Requirement reconciliation</a></li>
+        <li><a href="#b">Security remediation</a></li>
+        <li><a href="#c">Isolated database</a></li>
+        <li><a href="#d">Owner utilities and backups</a></li>
+        <li><a href="#e">Synthetic data and benchmarks</a></li>
+        <li><a href="#f">Auth and performance design</a></li>
+        <li><a href="#g">Group Tasbih compatibility</a></li>
+        <li><a href="#h">Validation and commits</a></li>
+        <li><a href="#i">Owner actions</a></li>
+        <li><a href="#j">Status classification</a></li>
+      </ol>
+    </nav>
+
+    <section id="a">
+      <h2>A. Original Phase 2B requirement reconciliation</h2>
+      <p>The original Phase 2B confirmation recorded owner dashboard facts, the local Mumbai pin, backup design, and read-only SQL. This continuation finished the remaining independent work.</p>
+      <table>
+        <thead><tr><th>Class</th><th>Items</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag ok">Completed</span></td><td>Environment confirmation, local <code>bom1</code> pin, backup design, schema SQL, compatible security patches, isolated Postgres, owner commands, synthetic datasets, local benchmarks, design notes.</td></tr>
+          <tr><td><span class="tag partial">Partial</span></td><td>Production backup utility exists but was tested only on synthetic data. Local authenticated measurements exist. Production SQL and live <code>bom1</code> remain open.</td></tr>
+          <tr><td><span class="tag bad">External</span></td><td>Owner SQL Editor results, first production dump, Git auto-deploy confirmation, later deploy approval.</td></tr>
+        </tbody>
+      </table>
+      <p>Missing production credentials were not treated as a reason to skip independent work.</p>
+    </section>
+
+    <section id="b">
+      <h2>B. Security remediation evidence</h2>
+      <p>Before: production audit 6 findings (1 critical, 3 high, 2 moderate); full audit 22. After: production audit 1 high (Zod 3.x); full audit 17, mostly development tooling. No <code>npm audit fix --force</code>.</p>
+      <table>
+        <thead><tr><th>Package</th><th>Change</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Next.js</td><td>15.5.23 → 15.5.31</td><td>Maintenance LTS security release</td></tr>
+          <tr><td>Sharp</td><td>0.35.3 → 0.35.6</td><td>libheif and librsvg advisories</td></tr>
+          <tr><td>source-map-js</td><td>override 1.3.0</td><td>Fix landed in 1.2.2</td></tr>
+          <tr><td>postcss-selector-parser</td><td>override 6.1.6</td><td>Stayed on 6.x</td></tr>
+          <tr><td>semver</td><td>6.3.2 and 7.8.6</td><td>Separate major-line overrides</td></tr>
+          <tr><td>Zod</td><td>3.25.76 kept</td><td>No 3.x fix. Array caps added. Zod 4 is a major upgrade and was not applied.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="c">
+      <h2>C. Isolated development database</h2>
+      <p>Selected project-local <code>embedded-postgres@17.12.0-beta.19</code>. Genuine PostgreSQL 17.12 started on this Windows machine, UTF8, localhost only. Docker, WSL, and a global service were unavailable or out of scope.</p>
+      <p>Safeguards: gitignored data and secrets, database name <code>tasbihtrack_dev</code>, <code>TASBIHTRACK_LOCAL_DB=1</code> required, no production fallback, production TLS unchanged, synthetic users only.</p>
+      <pre>npm run db:dev
+npm run db:seed
+npm run db:verify
+npm run db:dev:stop</pre>
+    </section>
+
+    <section id="d">
+      <h2>D. Owner utilities, backup safety, and verification</h2>
+      <p><code>npm run db:verify</code> runs the read-only schema SQL and prints PASS / FAIL / UNKNOWN. Local result: checks 1–12, 14, 15 PASS; check 13 UNKNOWN because the optional CLI history table is absent. No personal rows were printed.</p>
+      <p>Backups use interactive passphrases, AES-256-GCM, and <code>%USERPROFILE%\1011-backups</code>. Integrity is checked before plaintext is deleted. Archive integrity is not a restore test. Both passed locally on synthetic data: 3 users, 38 trackers, 18,100 entries, 269 events. <code>pg_dump</code> is supported when installed; this machine used the COPY fallback. Production dump was not taken.</p>
+    </section>
+
+    <section id="e">
+      <h2>E. Synthetic data and local benchmarks</h2>
+      <p>Small 3/100, medium 10/3,000, large 25/15,000. Local measurements only; not production timings.</p>
+      <table>
+        <thead><tr><th>User</th><th>Dashboard SQL</th><th>Payload</th><th>History</th></tr></thead>
+        <tbody>
+          <tr><td>bench_small</td><td>1.78 ms</td><td>32,819 B</td><td>0.54 ms</td></tr>
+          <tr><td>bench_medium</td><td>23.29 ms</td><td>941,298 B</td><td>2.78 ms</td></tr>
+          <tr><td>bench_large</td><td>178.07 ms</td><td>4,693,582 B</td><td>7.51 ms</td></tr>
+        </tbody>
+      </table>
+      <p>Large calculation time 13.17 ms. Synthetic bcrypt login 375.49 ms. Local dashboard HTML 11.32 ms is not client time-to-usable-data. Timings vary between runs; payload sizes did not. A local browser session signed in as <code>bench_small</code> and rendered dashboard and history. Production authenticated baseline remains unmeasured.</p>
+    </section>
+
+    <section id="f">
+      <h2>F. Authentication and performance preparation</h2>
+      <div class="callout warn">React <code>cache()</code> memoizes within one server request. It does not dedupe independent HTTP requests such as <code>GET /</code>, <code>currentUserAction()</code>, and <code>listTrackersAction()</code>.</div>
+      <p>Later sequence: drop <code>password_hash</code> from session reads; throttle <code>last_seen_at</code>; add per-request cache only; server-gate <code>/app</code>; stop shipping full history on dashboard load; keep server authorization; keep personalized HTML out of the service-worker cache; preserve offline queue isolation. Not implemented in this phase.</p>
+    </section>
+
+    <section id="g">
+      <h2>G. Group Tasbih future compatibility</h2>
+      <p>Keep personal trackers isolated. Put groups in new tables. Any registered user may create a private group. Invitations should store token hashes. Support collective and individual targets, plus equal, custom, and open allocations. Record append-only contributions with idempotent client ids and transactional locking. Group home screens should load summaries. Group celebrations must not expose another member’s private trackers. Not implemented.</p>
+    </section>
+
+    <section id="h">
+      <h2>H. Validation and local commits</h2>
+      <p>Tests 255/255, typecheck, lint, SQL lint, avatars, and production build passed. Isolated DB verify, backup, restore, and benchmark scripts passed. Development utilities are absent from the production client bundle. Mumbai <code>vercel.json</code> is unchanged.</p>
+      <p>Local commits include the earlier five, then <code>4e9fcd0</code> Next.js, <code>7237196</code> Sharp, <code>196f812</code> transitive overrides, <code>6b0faa1</code> Zod caps, <code>3d202f8</code> isolated database and utilities, <code>6aaae1b</code> lint and backup hardening, plus this report.</p>
+    </section>
+
+    <section id="i">
+      <h2>I. Exact owner actions</h2>
+      <ol>
+        <li>Run <code>docs/sql/verify-schema-readonly.sql</code> in the Supabase SQL Editor and share PASS/FAIL only.</li>
+        <li>Take the first encrypted production dump and store it outside Git.</li>
+        <li>Confirm whether pushing <code>main</code> auto-deploys.</li>
+        <li>After the dump exists, approve any later <code>bom1</code> push.</li>
+        <li>Optional: install PostgreSQL Command Line Tools if <code>pg_dump</code> is preferred.</li>
+        <li>Review Zod 4, auth optimizations, and Group Tasbih as later work.</li>
+      </ol>
+    </section>
+
+    <section id="j">
+      <h2>J. Status classification</h2>
+      <table>
+        <thead><tr><th>Class</th><th>Items</th></tr></thead>
+        <tbody>
+          <tr><td>1. Implemented and verified</td><td>Compatible security patches, Zod array caps, isolated local Postgres, owner utilities, synthetic seed, local verify/backup/restore/benchmarks, quality gates.</td></tr>
+          <tr><td>2. Implemented but unverified</td><td><code>pg_dump</code> path; production use of backup and verify commands.</td></tr>
+          <tr><td>3. Design only</td><td>Auth/performance sequence, Group Tasbih, earlier recovery design.</td></tr>
+          <tr><td>4. Blocked by external dependencies</td><td>Production schema results, production dump/restore, production baseline, <code>bom1</code> deploy.</td></tr>
+          <tr><td>5. Deferred</td><td>Auth implementation, Group Tasbih implementation, Zod 4, JSON backup v3, push/deploy.</td></tr>
+        </tbody>
+      </table>
+      <div class="callout warn">Stop before production access, production migration, push, or deployment.</div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">Full detail: <code>docs/PHASE2B_DEVELOPMENT_READINESS.md</code>. Environment confirmation remains in <code>docs/PHASE2B_ENVIRONMENT.md</code>.</div>
+  </footer>
+</body>
+</html>
