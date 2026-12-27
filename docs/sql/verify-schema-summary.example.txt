@@ -1,0 +1,58 @@
+1011 Tracker — example output from docs/sql/verify-schema-summary.sql
+
+These results were captured on 27 December 2026 against the isolated local
+PostgreSQL environment and disposable synthetic fixtures. They are not
+production results. No personal rows were returned.
+
+== isolated tasbihtrack_dev ==
+ 1 PASS    Application tables — 6 of 6 expected application tables are present.
+ 2 PASS    Expected columns and types — 54 of 54 expected columns are present; 0 type mismatches.
+ 3 PASS    Constraints on expected tables — 27 of 27 expected constraints match schema, table, type, and definition.
+ 4 PASS    Indexes on expected tables — 11 of 11 expected indexes match table, definition, and validity.
+ 5 PASS    Row level security enabled — RLS is enabled on 6 of 6 application tables.
+ 6 PASS    No RLS policies on application tables — 0 policies found on application tables.
+ 7 WARNING Effective Data API privileges — anon and authenticated roles are absent. PUBLIC has no table privileges on the application tables.
+ 8 PASS    updated_at triggers — 3 of 3 expected updated_at triggers are present on the expected tables.
+ 9 PASS    tracker_status enum — tracker_status values: active,paused,completed,archived.
+10 UNKNOWN Optional Supabase CLI migration history — Optional table supabase_migrations.schema_migrations is absent. This does not prove migrations 0001-0005 are missing.
+11 PASS    Avatar data-migration leftovers — 0 user rows still need the 0003-0005 avatar data migrations. Counts only; no personal values returned.
+
+== empty fixture database ==
+ 1 FAIL    Application tables — No application tables were found in schema public.
+ 2 FAIL    Expected columns and types — Column checks could not evaluate any application tables.
+ 3 FAIL    Constraints on expected tables — Constraint checks could not evaluate any application tables.
+ 4 FAIL    Indexes on expected tables — Index checks could not evaluate any application tables.
+ 5 FAIL    Row level security enabled — RLS could not be evaluated because no application tables were found.
+ 6 FAIL    No RLS policies on application tables — Policy checks could not evaluate any application tables.
+ 7 FAIL    Effective Data API privileges — Privilege checks could not evaluate any application tables.
+ 8 FAIL    updated_at triggers — 0 of 3 expected updated_at triggers are present on the expected tables.
+ 9 FAIL    tracker_status enum — Enum type public.tracker_status was not found.
+10 UNKNOWN Optional Supabase CLI migration history — Optional table supabase_migrations.schema_migrations is absent. This does not prove migrations 0001-0005 are missing.
+11 FAIL    Avatar data-migration leftovers — Avatar leftover check skipped row evaluation because public.users is missing.
+
+== constraint name on the wrong table ==
+ 3 FAIL    Constraints on expected tables — 26 of 27 expected constraints match schema, table, type, and definition.
+
+== index name on the wrong table ==
+ 4 FAIL    Indexes on expected tables — 10 of 11 expected indexes match table, definition, and validity.
+
+== PUBLIC select grant ==
+ 7 FAIL    Effective Data API privileges — Effective privileges found: 0 API-role grants, 1 PUBLIC grants.
+
+== inherited anon privilege ==
+ 7 FAIL    Effective Data API privileges — Effective privileges found: 1 API-role grants, 0 PUBLIC grants.
+
+== missing avatar_config column ==
+ 2 FAIL    Expected columns and types — 53 of 54 expected columns are present; 0 type mismatches.
+11 FAIL    Avatar data-migration leftovers — Avatar leftover check skipped row evaluation because gender or avatar_config is missing.
+Other checks continued and still returned results.
+
+== Supabase-like roles with no grants ==
+ 7 PASS    Effective Data API privileges — anon, authenticated, and PUBLIC have no effective SELECT/INSERT/UPDATE/DELETE/TRUNCATE privileges on application tables.
+
+Owner use:
+1. Open docs/sql/verify-schema-summary.sql
+2. Paste the entire file into the Supabase SQL Editor
+3. Run it once
+4. Review the single result table
+5. Use docs/sql/verify-schema-readonly.sql only if a check needs detailed diagnostics
