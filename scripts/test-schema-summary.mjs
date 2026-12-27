@@ -63,7 +63,7 @@ async function withFixture(secrets, name, setup, inspect) {
   const admin = adminClient(secrets);
   await admin.connect();
   try {
-    await admin.query(`drop database if exists ${name}`);
+    // Fail closed if another run owns this database.
     await admin.query(`create database ${name}`);
   } finally {
     await admin.end();
@@ -107,11 +107,11 @@ async function main() {
   assertNotProductionUrl(url, "test-schema-summary");
   const secrets = loadLocalSecrets();
   if (!secrets) throw new Error("Local database secrets are missing.");
-  await dropFixtureRoles(secrets);
-
   const healthy = await connectLocal();
   let healthyRows;
   try {
+    const roles = await healthy.query("select 1 from pg_roles where rolname in ('anon','authenticated','api_parent')");
+    assert(!roles.rowCount, "Refusing to replace pre-existing fixture roles");
     healthyRows = await runSummary(healthy);
   } finally {
     await healthy.end();
@@ -173,6 +173,18 @@ async function main() {
       assert(statusOf(rows, 1) === "PASS", "Unrelated table check should still run.");
     },
   );
+
+  await withFixture(secrets, "tasbihtrack_verify_definition", async client => {
+    await applyMigrations(client);
+    await client.query("drop index public.entries_user_date_idx");
+    await client.query("create index entries_user_date_idx on public.progress_entries(amount) where deleted_at is null");
+    await client.query("alter table public.trackers drop constraint trackers_target_chk, add constraint trackers_target_chk check (target_count >= 0)");
+    await client.query("grant select(id) on public.users to public");
+  }, async rows => {
+    assert(statusOf(rows, 3) === "FAIL", "Wrong check expression must FAIL");
+    assert(statusOf(rows, 4) === "FAIL", "Wrong index keys with matching predicate must FAIL");
+    assert(statusOf(rows, 7) === "FAIL", "PUBLIC column grants must FAIL");
+  });
 
   await withFixture(
     secrets,
@@ -241,12 +253,6 @@ async function main() {
 }
 
 main().catch(async (err) => {
-  try {
-    const secrets = loadLocalSecrets();
-    if (secrets) await dropFixtureRoles(secrets);
-  } catch {
-    /* keep the original failure */
-  }
   console.error(err?.message ?? String(err));
   process.exit(1);
 });

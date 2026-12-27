@@ -114,49 +114,55 @@ column_stats as (
     count(*) filter (where actual_udt is not null and actual_udt <> expected_udt)::int as type_mismatch_count
   from column_eval
 ),
-expected_constraints(table_name, constraint_name, constraint_type, definition_fragment) as (
+expected_constraints(table_name, constraint_name, constraint_type, expected_definition) as (
   values
-    ('users', 'users_pkey', 'p', 'PRIMARY KEY (id)'),
-    ('users', 'users_username_normalized_key', 'u', 'UNIQUE (username_normalized)'),
-    ('users', 'users_username_len_chk', 'c', 'username_normalized'),
-    ('users', 'users_username_shape_chk', 'c', 'username_normalized'),
-    ('users', 'users_gender_chk', 'c', 'gender'),
-    ('users', 'users_first_name_len_chk', 'c', 'first_name'),
-    ('users', 'users_last_name_len_chk', 'c', 'last_name'),
-    ('sessions', 'sessions_pkey', 'p', 'PRIMARY KEY (id)'),
-    ('sessions', 'sessions_token_hash_key', 'u', 'UNIQUE (token_hash)'),
-    ('sessions', 'sessions_user_id_fkey', 'f', 'REFERENCES users(id)'),
-    ('sessions', 'sessions_expires_after_created_chk', 'c', 'expires_at'),
-    ('login_attempts', 'login_attempts_pkey', 'p', 'PRIMARY KEY (id)'),
-    ('trackers', 'trackers_pkey', 'p', 'PRIMARY KEY (id)'),
-    ('trackers', 'trackers_user_id_fkey', 'f', 'REFERENCES users(id)'),
-    ('trackers', 'trackers_name_chk', 'c', 'name'),
-    ('trackers', 'trackers_target_chk', 'c', 'target_count'),
-    ('trackers', 'trackers_daily_target_chk', 'c', 'daily_target'),
-    ('trackers', 'trackers_id_user_key', 'u', 'UNIQUE (id, user_id)'),
-    ('progress_entries', 'progress_entries_pkey', 'p', 'PRIMARY KEY (id)'),
-    ('progress_entries', 'progress_entries_user_id_fkey', 'f', 'REFERENCES users(id)'),
-    ('progress_entries', 'entries_amount_chk', 'c', 'amount'),
-    ('progress_entries', 'entries_note_chk', 'c', 'note'),
-    ('progress_entries', 'progress_entries_tracker_user_fk', 'f', 'FOREIGN KEY (tracker_id, user_id)'),
-    ('tracker_events', 'tracker_events_pkey', 'p', 'PRIMARY KEY (id)'),
-    ('tracker_events', 'tracker_events_user_id_fkey', 'f', 'REFERENCES users(id)'),
-    ('tracker_events', 'tracker_events_type_chk', 'c', 'event_type'),
-    ('tracker_events', 'tracker_events_tracker_user_fk', 'f', 'FOREIGN KEY (tracker_id, user_id)')
+    ('users', 'users_pkey', 'p', $def$PRIMARY KEY (id)$def$),
+    ('users', 'users_username_normalized_key', 'u', $def$UNIQUE (username_normalized)$def$),
+    ('users', 'users_username_len_chk', 'c', $def$CHECK (((char_length(username_normalized) >= 3) AND (char_length(username_normalized) <= 20)))$def$),
+    ('users', 'users_username_shape_chk', 'c', $def$CHECK ((username_normalized ~ '^[a-z0-9_]+$'::text))$def$),
+    ('users', 'users_gender_chk', 'c', $def$CHECK (((gender IS NULL) OR (gender = ANY (ARRAY['male'::text, 'female'::text, 'prefer_not_to_say'::text]))))$def$),
+    ('users', 'users_first_name_len_chk', 'c', $def$CHECK (((first_name IS NULL) OR ((char_length(first_name) >= 1) AND (char_length(first_name) <= 60))))$def$),
+    ('users', 'users_last_name_len_chk', 'c', $def$CHECK (((last_name IS NULL) OR ((char_length(last_name) >= 0) AND (char_length(last_name) <= 60))))$def$),
+    ('sessions', 'sessions_pkey', 'p', $def$PRIMARY KEY (id)$def$),
+    ('sessions', 'sessions_token_hash_key', 'u', $def$UNIQUE (token_hash)$def$),
+    ('sessions', 'sessions_user_id_fkey', 'f', $def$FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE$def$),
+    ('sessions', 'sessions_expires_after_created_chk', 'c', $def$CHECK ((expires_at > created_at))$def$),
+    ('login_attempts', 'login_attempts_pkey', 'p', $def$PRIMARY KEY (id)$def$),
+    ('trackers', 'trackers_pkey', 'p', $def$PRIMARY KEY (id)$def$),
+    ('trackers', 'trackers_user_id_fkey', 'f', $def$FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE$def$),
+    ('trackers', 'trackers_name_chk', 'c', $def$CHECK (((char_length(name) >= 1) AND (char_length(name) <= 120)))$def$),
+    ('trackers', 'trackers_target_chk', 'c', $def$CHECK ((target_count > 0))$def$),
+    ('trackers', 'trackers_daily_target_chk', 'c', $def$CHECK (((daily_target IS NULL) OR (daily_target > 0)))$def$),
+    ('trackers', 'trackers_id_user_key', 'u', $def$UNIQUE (id, user_id)$def$),
+    ('progress_entries', 'progress_entries_pkey', 'p', $def$PRIMARY KEY (id)$def$),
+    ('progress_entries', 'progress_entries_user_id_fkey', 'f', $def$FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE$def$),
+    ('progress_entries', 'entries_amount_chk', 'c', $def$CHECK ((amount > 0))$def$),
+    ('progress_entries', 'entries_note_chk', 'c', $def$CHECK (((note IS NULL) OR (char_length(note) <= 500)))$def$),
+    ('progress_entries', 'progress_entries_tracker_user_fk', 'f', $def$FOREIGN KEY (tracker_id, user_id) REFERENCES trackers(id, user_id) ON DELETE CASCADE$def$),
+    ('tracker_events', 'tracker_events_pkey', 'p', $def$PRIMARY KEY (id)$def$),
+    ('tracker_events', 'tracker_events_user_id_fkey', 'f', $def$FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE$def$),
+    ('tracker_events', 'tracker_events_type_chk', 'c', $def$CHECK ((event_type = ANY (ARRAY['tracker_created'::text, 'starting_progress'::text, 'milestone_reached'::text, 'target_changed'::text, 'daily_target_changed'::text, 'paused'::text, 'resumed'::text, 'completed'::text, 'reopened'::text, 'archived'::text, 'restored'::text, 'note'::text])))$def$),
+    ('tracker_events', 'tracker_events_tracker_user_fk', 'f', $def$FOREIGN KEY (tracker_id, user_id) REFERENCES trackers(id, user_id) ON DELETE CASCADE$def$)
 ),
 constraint_eval as (
   select
     e.table_name,
     e.constraint_name,
     e.constraint_type,
-    e.definition_fragment,
+    e.expected_definition,
     con.oid as constraint_oid,
     con.contype as actual_type,
     pg_get_constraintdef(con.oid) as actual_definition,
     rel.relname as actual_table,
     n.nspname as actual_schema
   from expected_constraints e
+  left join present_tables pt on pt.table_name = e.table_name
   left join pg_constraint con on con.conname = e.constraint_name
+    and con.conrelid = pt.table_oid and con.convalidated
+    and (con.contype <> 'f' or con.confrelid = (
+      select table_oid from present_tables
+      where table_name = case when e.constraint_name like '%tracker_user_fk' then 'trackers' else 'users' end
+    ))
   left join pg_class rel on rel.oid = con.conrelid
   left join pg_namespace n on n.oid = rel.relnamespace
 ),
@@ -168,30 +174,30 @@ constraint_stats as (
         and actual_schema = 'public'
         and actual_table = table_name
         and actual_type = constraint_type
-        and actual_definition like '%' || definition_fragment || '%'
+        and replace(actual_definition, 'REFERENCES public.', 'REFERENCES ') = expected_definition
     )::int as matched_count
   from constraint_eval
 ),
-expected_indexes(table_name, index_name, must_be_unique, definition_fragment) as (
+expected_indexes(table_name, index_name, must_be_unique, expected_definition) as (
   values
-    ('sessions', 'sessions_user_id_idx', false, '(user_id)'),
-    ('sessions', 'sessions_expires_at_idx', false, '(expires_at)'),
-    ('login_attempts', 'login_attempts_lookup_idx', false, 'username_normalized'),
-    ('trackers', 'trackers_user_active_idx', false, 'deleted_at IS NULL'),
-    ('trackers', 'trackers_user_id_idx', false, '(user_id)'),
-    ('progress_entries', 'entries_user_date_idx', false, 'deleted_at IS NULL'),
-    ('progress_entries', 'entries_tracker_date_idx', false, 'deleted_at IS NULL'),
-    ('progress_entries', 'entries_user_tracker_idx', false, 'deleted_at IS NULL'),
-    ('tracker_events', 'tracker_events_tracker_idx', false, 'tracker_id'),
-    ('tracker_events', 'tracker_events_user_idx', false, 'user_id'),
-    ('tracker_events', 'tracker_events_milestone_unique', true, 'milestone_reached')
+    ('sessions', 'sessions_user_id_idx', false, $def$btree (user_id)$def$),
+    ('sessions', 'sessions_expires_at_idx', false, $def$btree (expires_at)$def$),
+    ('login_attempts', 'login_attempts_lookup_idx', false, $def$btree (username_normalized, attempted_at DESC)$def$),
+    ('trackers', 'trackers_user_active_idx', false, $def$btree (user_id, status, is_pinned DESC, sort_order) WHERE (deleted_at IS NULL)$def$),
+    ('trackers', 'trackers_user_id_idx', false, $def$btree (user_id)$def$),
+    ('progress_entries', 'entries_user_date_idx', false, $def$btree (user_id, entry_date DESC) WHERE (deleted_at IS NULL)$def$),
+    ('progress_entries', 'entries_tracker_date_idx', false, $def$btree (tracker_id, entry_date DESC) WHERE (deleted_at IS NULL)$def$),
+    ('progress_entries', 'entries_user_tracker_idx', false, $def$btree (user_id, tracker_id) WHERE (deleted_at IS NULL)$def$),
+    ('tracker_events', 'tracker_events_tracker_idx', false, $def$btree (tracker_id, occurred_at DESC)$def$),
+    ('tracker_events', 'tracker_events_user_idx', false, $def$btree (user_id, occurred_at DESC)$def$),
+    ('tracker_events', 'tracker_events_milestone_unique', true, $def$btree (tracker_id, ((event_data ->> 'percent'::text)), ((event_data ->> 'targetAtTime'::text))) WHERE (event_type = 'milestone_reached'::text)$def$)
 ),
 index_eval as (
   select
     e.table_name,
     e.index_name,
     e.must_be_unique,
-    e.definition_fragment,
+    e.expected_definition,
     i.indexname as actual_name,
     i.tablename as actual_table,
     i.indexdef as actual_definition,
@@ -201,9 +207,9 @@ index_eval as (
   left join pg_indexes i
     on i.schemaname = 'public'
    and i.indexname = e.index_name
-  left join pg_class ic on ic.relname = e.index_name
-  left join pg_namespace ins on ins.oid = ic.relnamespace and ins.nspname = 'public'
-  left join pg_index idx on idx.indexrelid = ic.oid and ins.oid is not null
+  left join present_tables pt on pt.table_name = e.table_name
+  left join pg_class ic on ic.relname = e.index_name and ic.relnamespace = (select oid from pg_namespace where nspname = 'public')
+  left join pg_index idx on idx.indexrelid = ic.oid and idx.indrelid = pt.table_oid and idx.indisready
 ),
 index_stats as (
   select
@@ -211,9 +217,9 @@ index_stats as (
     count(*) filter (
       where actual_name is not null
         and actual_table = table_name
-        and actual_definition like '%' || definition_fragment || '%'
+        and split_part(actual_definition, ' USING ', 2) = expected_definition
         and indisvalid is true
-        and (must_be_unique is not true or indisunique is true)
+        and indisunique = must_be_unique
     )::int as matched_count
   from index_eval
 ),
@@ -249,9 +255,12 @@ effective_api_privileges as (
   from api_roles r
   cross join privilege_targets t
   cross join (
-    values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')
+    values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')
   ) as priv(privilege_name)
   where has_table_privilege(r.rolname, t.table_oid, priv.privilege_name)
+     or case when priv.privilege_name in ('SELECT','UPDATE','INSERT','REFERENCES')
+             then has_any_column_privilege(r.rolname, t.table_oid, priv.privilege_name)
+             else false end
 ),
 effective_public_privileges as (
   select
@@ -259,9 +268,12 @@ effective_public_privileges as (
     priv.privilege_name
   from privilege_targets t
   cross join (
-    values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')
+    values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')
   ) as priv(privilege_name)
   where has_table_privilege('public', t.table_oid, priv.privilege_name)
+     or case when priv.privilege_name in ('SELECT','UPDATE','INSERT','REFERENCES')
+             then has_any_column_privilege('public', t.table_oid, priv.privilege_name)
+             else false end
 ),
 privilege_stats as (
   select
@@ -313,13 +325,16 @@ avatar_prereq as (
       from information_schema.columns
       where table_schema = 'public'
         and table_name = 'users'
-        and column_name in ('gender', 'avatar_config', 'id')
+        and (column_name = 'id' or (column_name = 'gender' and data_type = 'text')
+             or (column_name = 'avatar_config' and data_type = 'jsonb'))
     ) as columns_present
 ),
 avatar_leftovers as (
   select
     case
       when not (select users_present and columns_present from avatar_prereq) then null
+      when not (select has_table_privilege(table_oid, 'SELECT') and not row_security_active(table_oid)
+                from present_tables where table_name = 'users') then null
       else (
         xpath(
           '/table/row/leftover/text()',
@@ -532,7 +547,7 @@ checks as (
       when (select evaluated_tables from privilege_stats) <> (select expected_count from table_stats) then 'FAIL'
       when (select public_privilege_count from privilege_stats) > 0 then 'FAIL'
       when (select api_privilege_count from privilege_stats) > 0 then 'FAIL'
-      when (select api_role_count from privilege_stats) = 0 then 'WARNING'
+      when (select api_role_count from privilege_stats) < 2 then 'WARNING'
       else 'PASS'
     end,
     case
@@ -545,18 +560,18 @@ checks as (
           (select api_privilege_count from privilege_stats),
           (select public_privilege_count from privilege_stats)
         )
-      when (select api_role_count from privilege_stats) = 0 then
-        'anon and authenticated roles are absent. PUBLIC has no table privileges on the application tables.'
+      when (select api_role_count from privilege_stats) < 2 then
+        'One or both API roles are absent. PUBLIC has no table privileges on the application tables.'
       else
-        'anon, authenticated, and PUBLIC have no effective SELECT/INSERT/UPDATE/DELETE/TRUNCATE privileges on application tables.'
+        'anon, authenticated, and PUBLIC have no effective table or column data privileges, REFERENCES or TRIGGER on application tables.'
     end,
     case
       when (select evaluated_tables from privilege_stats) = (select expected_count from table_stats)
        and (select public_privilege_count from privilege_stats) = 0
        and (select api_privilege_count from privilege_stats) = 0
-       and (select api_role_count from privilege_stats) > 0
+       and (select api_role_count from privilege_stats) = 2
         then 'None.'
-      when (select api_role_count from privilege_stats) = 0
+      when (select api_role_count from privilege_stats) < 2
        and (select public_privilege_count from privilege_stats) = 0
         then 'On production Supabase, confirm anon and authenticated exist and still have no table privileges. Local Postgres without those roles is expected to warn.'
       else 'Revoke Data API and PUBLIC privileges. has_table_privilege() already includes inheritance and PUBLIC membership.'
@@ -639,6 +654,7 @@ checks as (
         'Avatar leftover check skipped row evaluation because public.users is missing.'
       when not (select columns_present from avatar_prereq) then
         'Avatar leftover check skipped row evaluation because gender or avatar_config is missing.'
+      when (select leftover_count from avatar_leftovers) is null then 'Insufficient access to evaluate all rows.'
       else
         format(
           '%s user rows still need the 0003-0005 avatar data migrations. Counts only; no personal values returned.',
