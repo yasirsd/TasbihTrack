@@ -95,9 +95,14 @@ async function runDatabaseBenchmarks() {
     );
     const session = await timeQuery(
       client,
-      `select s.id, s.user_id, s.expires_at, u.id as u_id, u.username
-         from sessions s join users u on u.id = s.user_id
+      `select s.id, s.user_id, s.expires_at,
+              u.id as u_id, u.username,
+              u.preferences, u.created_at as u_created_at, u.updated_at as u_updated_at,
+              u.first_name, u.last_name, u.gender, u.avatar_config
+         from sessions s
+         join users u on u.id = s.user_id
         where s.user_id = $1
+          and s.expires_at > now()
         limit 1`,
       [user.id],
     );
@@ -134,17 +139,37 @@ async function runDatabaseBenchmarks() {
       JSON.stringify({ trackers: trackers.rows, entries: entries.rows }),
       "utf8",
     );
+    const summary = await timeQuery(
+      client,
+      `select t.id, t.name, t.status, t.target_count, t.daily_target,
+              coalesce(sum(e.amount), 0)::bigint as total_amount,
+              coalesce(sum(e.amount) filter (where e.entry_date = current_date), 0)::bigint as today_amount,
+              count(e.id)::int as entry_count
+         from trackers t
+         left join progress_entries e
+           on e.tracker_id = t.id
+          and e.user_id = t.user_id
+          and e.deleted_at is null
+        where t.user_id = $1
+          and t.deleted_at is null
+        group by t.id
+        order by t.is_pinned desc, t.sort_order asc, t.created_at asc`,
+      [user.id],
+    );
+    const summaryBytes = Buffer.byteLength(JSON.stringify(summary.rows), "utf8");
     results.push({
       user: user.username_normalized,
       loginLookupMs: Number(login.ms.toFixed(2)),
       sessionLookupMs: Number(session.ms.toFixed(2)),
       dashboardTrackersMs: Number(trackers.ms.toFixed(2)),
       dashboardEntriesMs: Number(entries.ms.toFixed(2)),
+      dashboardSummaryMs: Number(summary.ms.toFixed(2)),
       historyMs: Number(history.ms.toFixed(2)),
       trackerDetailMs: Number(detail.ms.toFixed(2)),
       trackerCount: trackers.rowCount,
       entryCount: entries.rowCount,
       payloadBytes,
+      summaryBytes,
       queryCountForDashboard: 3,
     });
   }
@@ -283,7 +308,7 @@ async function main() {
   console.log("Isolated database benchmarks:");
   for (const row of db) {
     console.log(
-      `${row.user}: login=${row.loginLookupMs}ms session=${row.sessionLookupMs}ms dashboard=${(row.dashboardTrackersMs + row.dashboardEntriesMs).toFixed(2)}ms detail=${row.trackerDetailMs}ms history=${row.historyMs}ms queries=${row.queryCountForDashboard} payload=${row.payloadBytes}B entries=${row.entryCount}`,
+      `${row.user}: login=${row.loginLookupMs}ms session=${row.sessionLookupMs}ms dashboard=${(row.dashboardTrackersMs + row.dashboardEntriesMs).toFixed(2)}ms summary=${row.dashboardSummaryMs}ms detail=${row.trackerDetailMs}ms history=${row.historyMs}ms queries=${row.queryCountForDashboard} payload=${row.payloadBytes}B summaryPayload=${row.summaryBytes}B entries=${row.entryCount}`,
     );
   }
 
@@ -292,6 +317,7 @@ async function main() {
   console.log(`Synthetic login bcrypt compare: ok=${login.ok} ${login.ms}ms`);
   console.log(`Synthetic add-progress transaction: ${addMs}ms`);
   console.log("Session lookups per authenticated action remain 1 requireUser() call; dashboard currently performs multiple independent HTTP/session lookups.");
+  console.log("Dashboard summary timings are measurement-only. The app still loads the full tracker and entry payload.");
 
   try {
     const http = await runHttpBenchmarks();

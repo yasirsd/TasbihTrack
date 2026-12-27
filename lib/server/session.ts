@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import crypto from "node:crypto";
 import { query, queryOne, withTransaction } from "./db";
@@ -19,8 +20,6 @@ interface DbSession {
 interface DbUser {
   id: string;
   username: string;
-  username_normalized: string;
-  password_hash: string;
   preferences: Record<string, unknown>;
   first_name: string | null;
   last_name: string | null;
@@ -29,6 +28,9 @@ interface DbUser {
   created_at: string;
   updated_at: string;
 }
+
+/** Avoid writing last_seen_at on every authenticated request. */
+const LAST_SEEN_WRITE_INTERVAL_SQL = "15 minutes";
 
 export interface AuthenticatedUser {
   id: string;
@@ -120,30 +122,34 @@ export async function destroyAllOtherSessions(userId: string): Promise<void> {
   }
 }
 
-export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
+export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> => {
   const jar = await cookies();
   const raw = jar.get(COOKIE_NAME)?.value;
   if (!raw) return null;
+  const tokenHash = hashToken(raw);
   const row = await queryOne<DbSession & { user: DbUser }>(
     `select s.id, s.user_id, s.expires_at,
-            u.id as u_id, u.username, u.username_normalized,
+            u.id as u_id, u.username,
             u.preferences, u.created_at as u_created_at, u.updated_at as u_updated_at,
-            u.password_hash,
             u.first_name, u.last_name, u.gender, u.avatar_config
        from sessions s
        join users u on u.id = s.user_id
       where s.token_hash = $1
         and s.expires_at > now()
       limit 1`,
-    [hashToken(raw)],
+    [tokenHash],
   );
   if (!row) {
     jar.delete(COOKIE_NAME);
     return null;
   }
-  void query(`update sessions set last_seen_at = now() where token_hash = $1`, [
-    hashToken(raw),
-  ]).catch(() => undefined);
+  void query(
+    `update sessions
+        set last_seen_at = now()
+      where token_hash = $1
+        and last_seen_at < now() - ($2)::interval`,
+    [tokenHash, LAST_SEEN_WRITE_INTERVAL_SQL],
+  ).catch(() => undefined);
 
   const u = row as unknown as Record<string, unknown>;
   const gender = u.gender as AuthenticatedUser["gender"];
@@ -158,7 +164,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
     gender: gender ?? null,
     avatarConfig: (u.avatar_config as Record<string, unknown> | null) ?? null,
   };
-}
+});
 
 export async function requireUser(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
