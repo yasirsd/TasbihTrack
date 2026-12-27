@@ -41,6 +41,26 @@ Live production re-check on 27 December 2026, after the owner confirmation:
 - `/` and `/app/dashboard` still return `x-vercel-id: bom1::iad1::…`
 - Functions are still executing in `iad1` because the local region pin has not been deployed.
 
+### A.2 Owner-confirmed Vercel environment
+
+The owner verified these values directly from the Vercel dashboard:
+
+| Item | Confirmed value |
+| --- | --- |
+| Project | `tasbih-track` |
+| Plan | Hobby (Free) |
+| Fluid Compute | Enabled |
+| Current function region | `iad1` (US East) |
+| Allowed function regions | One |
+| Connected GitHub repository | `yasirsd/TasbihTrack` |
+
+Implications:
+
+- Hobby allows exactly one function region. The local pin uses a single region, `bom1`.
+- Fluid Compute stays enabled in the dashboard. `vercel.json` does not set `fluid`, so the dashboard setting remains in control.
+- The connected GitHub repository matches the local `origin`. Pushing `main` is still expected to deploy production, so this work stays local.
+- The infrastructure mismatch is confirmed: functions run in `iad1`, the database is in Mumbai `ap-south-1`.
+
 ---
 
 ## B. Region alignment
@@ -48,8 +68,10 @@ Live production re-check on 27 December 2026, after the owner confirmation:
 | Item | Value |
 | --- | --- |
 | Confirmed database region | `ap-south-1` (Mumbai) |
+| Confirmed Vercel plan | Hobby (Free), one function region |
+| Fluid Compute | Enabled; leave enabled |
 | Target Vercel function region | `bom1` (Mumbai) |
-| Current measured function region | `iad1` (US East) |
+| Current dashboard / measured function region | `iad1` (US East) |
 | Current measured edge for this client | `bom1` |
 
 Official Vercel documentation confirms:
@@ -57,8 +79,10 @@ Official Vercel documentation confirms:
 - `vercel.json` key `regions` overrides the project Function Region setting.
 - Schema: `https://openapi.vercel.sh/vercel.json`.
 - Hobby plans may select **any single region**, including `bom1`.
+- Owner confirmed this project is Hobby and allowed function regions = one.
 - Pro may use 3 regions; listing more than the plan allows fails the deployment.
 - Static assets remain globally deployed; `regions` affects function execution.
+- With Fluid Compute, `vercel.json` `regions` still overrides the dashboard function region. Fluid itself is not changed by this pin.
 
 Local configuration, committed separately as `ef4cd56` and **not pushed**:
 
@@ -69,7 +93,7 @@ Local configuration, committed separately as `ef4cd56` and **not pushed**:
 }
 ```
 
-There was no previous `vercel.json`, so nothing existing was overwritten.
+There was no previous `vercel.json`, so nothing existing was overwritten. The file lists one region only. It does not enable paid features, extra regions, or failover regions.
 
 ### Verification after a later approved deploy
 
@@ -202,8 +226,8 @@ The agent did not execute this SQL against production.
 
 Authorized work that did not require production access:
 
-- Environment reports updated with owner-confirmed facts.
-- `vercel.json` prepared and committed locally.
+- Environment reports updated with owner-confirmed Supabase and Vercel facts.
+- `vercel.json` prepared and committed locally as a single-region `bom1` pin. Fluid Compute was left enabled.
 - Free-plan backup strategy written.
 - Read-only schema SQL prepared and parse-checked.
 - `.gitignore` now ignores dump and backup artifacts.
@@ -224,8 +248,8 @@ Not done, because they still need owner action or a later approval:
 
 1. Run `docs/sql/verify-schema-readonly.sql` and share pass/fail results, not row data.
 2. Take the first encrypted production dump using section C.
-3. Confirm Vercel plan is Hobby or otherwise, and that Git auto-deploys `main`.
-4. Approve a later push of the local `bom1` commit after the dump exists.
+3. Confirm Git auto-deploy of `main` in Vercel Git settings. The repository is connected; do not push until deploy is approved.
+4. Approve a later push of the local `bom1` commit after the dump exists. Keep Fluid Compute enabled and keep a single function region.
 5. Provide an isolated non-production database before authenticated timings or restore drills.
 6. Keep paid add-ons off unless the owner later changes the free-plan decision.
 
@@ -236,9 +260,10 @@ Not done, because they still need owner action or a later approval:
 | Area | Result |
 | --- | --- |
 | Supabase project / plan / region / backups | Confirmed by owner |
+| Vercel project / plan / Fluid / Git | Confirmed by owner: `tasbih-track`, Hobby, Fluid enabled, `yasirsd/TasbihTrack` |
 | Function region target | `bom1` |
-| Local `vercel.json` | Prepared, separate commit, not deployed |
-| Production function region | Still `iad1` |
+| Local `vercel.json` | Prepared, separate commit `ef4cd56`, not deployed |
+| Production function region | Still `iad1`; mismatch confirmed |
 | Backup strategy | Designed for Free plan, zero extra cost |
 | Production dump / restore drill | Not performed |
 | Schema SQL | Prepared, not executed against production |

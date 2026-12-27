@@ -13,7 +13,7 @@ This phase preserves the existing application, all user accounts, all trackers, 
 
 Incomplete and unverified checks are listed explicitly. Authenticated performance numbers were **not** fabricated.
 
-**Phase 2B update (27 December 2026):** the owner confirmed from the Supabase dashboard that project `tasbihtrack-db` is on the Free plan, Healthy, in South Asia (Mumbai) / `ap-south-1`, with no platform backups. See `docs/PHASE2B_ENVIRONMENT.md`. Production functions were still measured in `iad1` after that confirmation. Local `vercel.json` now pins `bom1` and has not been pushed.
+**Phase 2B update (27 December 2026):** the owner confirmed from the Supabase dashboard that project `tasbihtrack-db` is on the Free plan, Healthy, in South Asia (Mumbai) / `ap-south-1`, with no platform backups. The owner later confirmed from the Vercel dashboard that project `tasbih-track` is Hobby (Free), Fluid Compute enabled, current function region `iad1`, one allowed function region, GitHub repo `yasirsd/TasbihTrack`. See `docs/PHASE2B_ENVIRONMENT.md`. Production functions were still measured in `iad1` after those confirmations. Local `vercel.json` now pins `bom1` and has not been pushed.
 
 ---
 
@@ -56,13 +56,16 @@ There is **no authorized local database session** on this machine.
 | --- | --- | --- |
 | Production host | `https://tasbih-track.vercel.app` | Confirmed live |
 | Deployment URL host | `tasbih-track-mw84doumc-yasirsds-projects.vercel.app` | Confirmed from GitHub deployment status |
-| Inferred Vercel team/project | `yasirsds-projects` / `tasbih-track` | Inferred from deployment hostname only |
-| Function execution region | `iad1` (US East) | Confirmed from live `x-vercel-id` |
+| Vercel project | `tasbih-track` | Owner dashboard, Phase 2B |
+| Function execution region | `iad1` (US East) | Confirmed from live `x-vercel-id` and owner dashboard |
 | Edge that accepted this investigation request | `bom1` (Mumbai) | Confirmed from live `x-vercel-id` |
 | `vercel.json` | Absent during Phase 2A. Phase 2B added a local `bom1` pin; not deployed. | Updated in Phase 2B |
 | Function region pin in repo | None during Phase 2A; Vercel default is `iad1` | Confirmed at Phase 2A time |
-| Vercel plan (Hobby / Pro / Enterprise) | **Unknown** | Dashboard / CLI access unavailable |
-| Function-region support under current plan | Hobby = 1 region; Pro = 3; Enterprise = all. `bom1` is a supported compute region. Owner later said the project should stay on free plans. A single-region `bom1` pin is valid on Hobby. | Confirmed from public docs |
+| Vercel plan | Hobby (Free) | Owner dashboard, Phase 2B |
+| Fluid Compute | Enabled | Owner dashboard, Phase 2B |
+| Allowed function regions | One | Owner dashboard, Phase 2B |
+| Connected GitHub repository | `yasirsd/TasbihTrack` | Owner dashboard, Phase 2B |
+| Function-region support under current plan | Hobby = 1 region. A single-region `bom1` pin is valid. | Confirmed |
 
 Live headers observed on 27 December 2026:
 
@@ -334,7 +337,7 @@ If the database is in Mumbai, `bom1` is the suitable function region for both qu
 
 - Public Vercel docs: Hobby = single function region; Pro = 3; Enterprise = all.
 - Hobby has been allowed to choose a non-`iad1` region, including `bom1`, since 2022.
-- This project’s plan is unverified. A single-region pin is valid on Hobby and Pro. Do not list multiple regions unless the plan is Pro or higher.
+- Phase 2B owner confirmation: this project is Hobby and allows one function region. The local pin lists only `bom1`.
 
 ### F.4 Configuration
 
@@ -542,7 +545,7 @@ If a later phase implements the CLI, its README should say: run it yourself; do 
 | I1 | Supabase database region | **Resolved in Phase 2B:** Mumbai `ap-south-1` |
 | I2 | Supabase plan, backups, PITR | **Resolved in Phase 2B:** Free, no backups, no PITR |
 | I3 | Production migration level unknown | Run `docs/sql/verify-schema-readonly.sql` |
-| I4 | Vercel plan unknown | Hobby or Pro; owner intends free plans |
+| I4 | Vercel plan | **Resolved in Phase 2B:** Hobby (Free), Fluid Compute enabled, one function region |
 | I5 | No isolated non-production database | Second project or local Postgres + synthetic data |
 | I6 | Authenticated baseline not measured | Depends on I5 |
 | I7 | Restore drill not run | Depends on I5 and a private dump |

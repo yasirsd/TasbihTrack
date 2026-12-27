@@ -48,11 +48,11 @@
   <header class="hero">
     <div class="wrap">
       <h1>1011 Tracker — Phase 2B Environment Confirmation</h1>
-      <p>Owner-confirmed Supabase facts, local Mumbai region pin, free-plan backup design, and read-only schema checks. Nothing was pushed or deployed.</p>
+      <p>Owner-confirmed Supabase and Vercel facts, local Mumbai region pin, free-plan backup design, and read-only schema checks. Nothing was pushed or deployed.</p>
       <div class="meta">
         <span class="pill">27 December 2026</span>
-        <span class="pill">tasbihtrack-db</span>
-        <span class="pill">Free / ap-south-1</span>
+        <span class="pill">tasbih-track Hobby</span>
+        <span class="pill">DB ap-south-1</span>
         <span class="pill">Target bom1</span>
         <span class="pill">Live still iad1</span>
       </div>
@@ -63,6 +63,7 @@
       <strong>Contents</strong>
       <ol>
         <li><a href="#a">Confirmed environment</a></li>
+        <li><a href="#a2">Confirmed Vercel environment</a></li>
         <li><a href="#b">Region alignment</a></li>
         <li><a href="#c">Free-plan backups</a></li>
         <li><a href="#d">Read-only schema checks</a></li>
@@ -91,9 +92,27 @@
       <div class="callout warn">Free projects have no automatic backups or PITR, and can pause after low activity. Live functions were rechecked after this confirmation and still run in <code>iad1</code>.</div>
     </section>
 
+    <section id="a2">
+      <h2>A.2 Owner-confirmed Vercel environment</h2>
+      <div class="grid">
+        <div class="stat"><b>Hobby</b><span>Free plan</span></div>
+        <div class="stat"><b>Enabled</b><span>Fluid Compute</span></div>
+        <div class="stat"><b>iad1</b><span>Current function region</span></div>
+        <div class="stat"><b>One</b><span>Allowed function regions</span></div>
+      </div>
+      <table>
+        <thead><tr><th>Item</th><th>Owner dashboard value</th></tr></thead>
+        <tbody>
+          <tr><td>Project</td><td><code>tasbih-track</code></td></tr>
+          <tr><td>Connected GitHub repository</td><td><code>yasirsd/TasbihTrack</code></td></tr>
+        </tbody>
+      </table>
+      <div class="callout warn">The region mismatch is confirmed: Vercel functions are in <code>iad1</code>, Supabase is in Mumbai. Hobby allows one function region. Fluid Compute stays enabled.</div>
+    </section>
+
     <section id="b">
       <h2>B. Region alignment</h2>
-      <p>Database region <code>ap-south-1</code> maps to Vercel <code>bom1</code>. Official docs confirm <code>regions</code> in <code>vercel.json</code>, and Hobby may select any single region.</p>
+      <p>Database region <code>ap-south-1</code> maps to Vercel <code>bom1</code>. Official docs confirm <code>regions</code> in <code>vercel.json</code>, and Hobby may select any single region. The pin does not add extra regions or disable Fluid Compute.</p>
       <pre>{
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["bom1"]
@@ -137,7 +156,7 @@
       <ol>
         <li>Owner runs the read-only schema SQL.</li>
         <li>Owner takes the first encrypted production dump.</li>
-        <li>Confirm Vercel plan and Git auto-deploy.</li>
+        <li>Confirm Git auto-deploy of <code>main</code>. The GitHub repository is already connected.</li>
         <li>Approve a later push of the <code>bom1</code> commit after the dump exists.</li>
         <li>Provide an isolated non-production database before timings or restore drills.</li>
       </ol>

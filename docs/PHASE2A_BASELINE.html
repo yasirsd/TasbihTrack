@@ -157,15 +157,15 @@
         <tbody>
           <tr><td>Local HEAD / origin/main / GitHub main</td><td><code>69e357547435e28c765234ac5b734d0a2ddc1a53</code> — final fixes</td><td><span class="tag ok">Confirmed</span></td></tr>
           <tr><td>Vercel production host</td><td>https://tasbih-track.vercel.app</td><td><span class="tag ok">Live</span></td></tr>
-          <tr><td>Inferred Vercel project</td><td><code>yasirsds-projects</code> / <code>tasbih-track</code> from deployment hostname</td><td><span class="tag partial">Inferred</span></td></tr>
-          <tr><td>Function region</td><td>Live <code>x-vercel-id</code> second token is <code>iad1</code>. No <code>vercel.json</code>.</td><td><span class="tag ok">Confirmed</span></td></tr>
-          <tr><td>Vercel plan</td><td>Hobby / Pro / Enterprise not visible without dashboard</td><td><span class="tag bad">Unverified</span></td></tr>
+          <tr><td>Vercel project</td><td><code>tasbih-track</code>, GitHub <code>yasirsd/TasbihTrack</code></td><td><span class="tag ok">Owner confirmed</span></td></tr>
+          <tr><td>Function region</td><td>Dashboard and live <code>x-vercel-id</code>: <code>iad1</code>. Local <code>vercel.json</code> pins <code>bom1</code>, not deployed.</td><td><span class="tag ok">Confirmed</span></td></tr>
+          <tr><td>Vercel plan</td><td>Hobby (Free). Fluid Compute enabled. Allowed function regions: one.</td><td><span class="tag ok">Owner confirmed</span></td></tr>
           <tr><td>Supabase project, region, plan, backups</td><td>Phase 2B owner confirmation: <code>tasbihtrack-db</code>, Free, Mumbai <code>ap-south-1</code>, no backups. Schema still needs read-only SQL checks.</td><td><span class="tag ok">Updated in 2B</span></td></tr>
           <tr><td>Isolated non-prod database</td><td>None on this machine. No Docker, psql, or WSL distro.</td><td><span class="tag bad">Absent</span></td></tr>
           <tr><td>Push behaviour</td><td>GitHub shows <code>vercel[bot]</code> Production deploys on recent main commits</td><td><span class="tag partial">Likely auto-deploy</span></td></tr>
         </tbody>
       </table>
-      <div class="callout warn">Phase 2B confirmed Supabase Free / Mumbai / no backups. Still needed: Vercel plan and Git settings, applied-schema SQL results, isolated non-prod database. Do not paste database URLs, passwords, or tokens into chat. Full update: <code>docs/PHASE2B_ENVIRONMENT.md</code>.</div>
+      <div class="callout warn">Phase 2B confirmed Supabase Free / Mumbai / no backups, and Vercel Hobby / Fluid enabled / functions in <code>iad1</code>. Still needed: Git auto-deploy confirmation, applied-schema SQL results, isolated non-prod database. Do not paste database URLs, passwords, or tokens into chat. Full update: <code>docs/PHASE2B_ENVIRONMENT.md</code>.</div>
       <h3>Access gaps on this machine</h3>
       <p>Missing: <code>.env.local</code>, Vercel CLI, Supabase CLI, <code>gh</code>, <code>psql</code>, Docker, local Postgres, WSL distro, <code>~/.vercel</code>, <code>~/.supabase</code>. Process env has no <code>POSTGRES_URL</code> or <code>SESSION_SECRET</code>.</p>
     </section>
@@ -280,7 +280,7 @@
           <tr><td>I1</td><td>Resolved in Phase 2B: Mumbai <code>ap-south-1</code></td></tr>
           <tr><td>I2</td><td>Resolved in Phase 2B: Free plan, no backups, no PITR</td></tr>
           <tr><td>I3</td><td>Run <code>docs/sql/verify-schema-readonly.sql</code>; dashboard “no migrations recorded” is not conclusive</td></tr>
-          <tr><td>I4</td><td>Confirm Vercel plan</td></tr>
+          <tr><td>I4</td><td>Resolved in Phase 2B: Hobby (Free), Fluid Compute enabled, one function region</td></tr>
           <tr><td>I5</td><td>Provide an isolated non-production database</td></tr>
           <tr><td>I6 / I7</td><td>Authenticated baseline and restore drill, after I5</td></tr>
           <tr><td>I9</td><td>Confirm Git auto-deploy before any push</td></tr>
