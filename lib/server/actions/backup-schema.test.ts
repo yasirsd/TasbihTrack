@@ -93,6 +93,19 @@ describe("backupPayloadSchema", () => {
     }
   });
 
+  it("rejects oversized tracker or entry arrays before per-item parsing", () => {
+    const tooManyTrackers = validPayload();
+    tooManyTrackers.trackers = Array.from({ length: 1_001 }, (_, i) => ({
+      ...tooManyTrackers.trackers[0],
+      name: `Goal ${i + 1}`,
+    }));
+    expect(backupPayloadSchema.safeParse(tooManyTrackers).success).toBe(false);
+
+    const tooManyEntries = validPayload();
+    tooManyEntries.entries = Array.from({ length: 100_001 }, () => tooManyEntries.entries[0]);
+    expect(backupPayloadSchema.safeParse(tooManyEntries).success).toBe(false);
+  });
+
   it("strips unknown fields rather than rejecting the whole payload", () => {
     // Zod strips unknown keys by default — good, this means adding new
     // optional fields in a later version won't break older importers, and

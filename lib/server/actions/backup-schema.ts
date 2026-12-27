@@ -7,34 +7,42 @@ import { z } from "zod";
 
 export const BACKUP_VERSION = 2;
 
+/** Generous caps so a family backup still imports, while unbounded arrays cannot exhaust memory. */
+export const BACKUP_MAX_TRACKERS = 1_000;
+export const BACKUP_MAX_ENTRIES = 100_000;
+
 export const backupPayloadSchema = z.object({
   version: z.literal(BACKUP_VERSION),
   exportedAt: z.string(),
-  trackers: z.array(
-    z.object({
-      externalId: z.string().optional(),
-      name: z.string().min(1).max(120),
-      arabicText: z.string().max(200).optional(),
-      description: z.string().max(500).optional(),
-      targetCount: z.number().int().positive(),
-      dailyTarget: z.number().int().positive().optional(),
-      targetDate: z.string().optional(),
-      status: z.enum(["active", "paused", "completed", "archived"]),
-      isPinned: z.boolean().optional(),
-      sortOrder: z.number().int().optional(),
-      startedAt: z.string().optional(),
-      completedAt: z.string().optional(),
-    }),
-  ),
-  entries: z.array(
-    z.object({
-      trackerExternalId: z.string(),
-      amount: z.number().int().positive(),
-      entryDate: z.string(),
-      note: z.string().max(500).optional(),
-      createdAt: z.string().optional(),
-    }),
-  ),
+  trackers: z
+    .array(
+      z.object({
+        externalId: z.string().optional(),
+        name: z.string().min(1).max(120),
+        arabicText: z.string().max(200).optional(),
+        description: z.string().max(500).optional(),
+        targetCount: z.number().int().positive(),
+        dailyTarget: z.number().int().positive().optional(),
+        targetDate: z.string().optional(),
+        status: z.enum(["active", "paused", "completed", "archived"]),
+        isPinned: z.boolean().optional(),
+        sortOrder: z.number().int().optional(),
+        startedAt: z.string().optional(),
+        completedAt: z.string().optional(),
+      }),
+    )
+    .max(BACKUP_MAX_TRACKERS),
+  entries: z
+    .array(
+      z.object({
+        trackerExternalId: z.string(),
+        amount: z.number().int().positive(),
+        entryDate: z.string(),
+        note: z.string().max(500).optional(),
+        createdAt: z.string().optional(),
+      }),
+    )
+    .max(BACKUP_MAX_ENTRIES),
 });
 
 export type CloudBackupPayload = z.infer<typeof backupPayloadSchema>;

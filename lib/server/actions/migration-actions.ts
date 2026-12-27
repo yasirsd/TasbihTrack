@@ -42,10 +42,13 @@ const localEntrySchema = z.object({
   createdAt: nullishString,
 });
 
+const LOCAL_MIGRATION_MAX_TRACKERS = 1_000;
+const LOCAL_MIGRATION_MAX_ENTRIES = 100_000;
+
 const localPayloadSchema = z.object({
-  usernameNormalized: z.string(),
-  trackers: z.array(localTrackerSchema),
-  entries: z.array(localEntrySchema),
+  usernameNormalized: z.string().max(20),
+  trackers: z.array(localTrackerSchema).max(LOCAL_MIGRATION_MAX_TRACKERS),
+  entries: z.array(localEntrySchema).max(LOCAL_MIGRATION_MAX_ENTRIES),
 });
 
 export type LocalMigrationPayload = z.infer<typeof localPayloadSchema>;
