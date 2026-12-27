@@ -1,13 +1,13 @@
 "use server";
 
 import "server-only";
+import { packDaily, type PackedDaily } from "@/lib/calculations/packed-daily";
 import { query, queryOne, withTransaction } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/session";
 import { trackerFromRow, type TrackerRow, entryFromRow, type EntryRow, eventFromRow, type EventRow } from "@/lib/server/serializers";
 import { createTrackerSchema, updateTrackerSchema } from "@/lib/validation";
 import type {
   CreateTrackerInput,
-  DailyTotal,
   ProgressEntry,
   RecentTrackerAmounts,
   Tracker,
@@ -26,7 +26,7 @@ export interface ListResult {
 
 export interface DashboardResult {
   trackers: Tracker[];
-  dailyTotals: DailyTotal[];
+  dailyTotals: PackedDaily;
   recentAmounts: RecentTrackerAmounts[];
 }
 
@@ -90,11 +90,11 @@ export async function listDashboardAction(): Promise<DashboardResult> {
 
   return {
     trackers: t.map(trackerFromRow),
-    dailyTotals: daily.map((row) => ({
+    dailyTotals: packDaily(daily.map((row) => ({
       trackerId: row.tracker_id,
       entryDate: toDateKey(row.entry_date),
       amount: Number(row.amount),
-    })),
+    }))),
     recentAmounts: [...recentMap.entries()].map(([trackerId, amounts]) => ({
       trackerId,
       amounts,
@@ -102,18 +102,19 @@ export async function listDashboardAction(): Promise<DashboardResult> {
   };
 }
 
-export async function listEntriesAction(): Promise<ProgressEntry[]> {
+export async function listEntriesAction(trackerId?: string): Promise<ProgressEntry[]> {
   const user = await requireUser();
-  const rows = await listEntryRows(user.id);
+  const rows = await listEntryRows(user.id, trackerId);
   return rows.map(entryFromRow);
 }
 
-async function listEntryRows(userId: string): Promise<EntryRow[]> {
+async function listEntryRows(userId: string, trackerId?: string): Promise<EntryRow[]> {
   return query<EntryRow>(
     `select * from progress_entries
       where user_id = $1 and deleted_at is null
+        ${trackerId === undefined ? "" : "and tracker_id = $2"}
       order by entry_date desc, created_at desc`,
-    [userId],
+    trackerId === undefined ? [userId] : [userId, trackerId],
   );
 }
 

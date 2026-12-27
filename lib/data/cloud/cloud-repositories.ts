@@ -1,4 +1,5 @@
 "use client";
+import { unpackDaily } from "@/lib/calculations/packed-daily";
 import {
   createTrackerAction,
   deleteTrackerAction,
@@ -61,10 +62,11 @@ export const cloudRepositories = {
     return guarded(() => listTrackersAction());
   },
   async listDashboard(): Promise<DashboardSnapshot> {
-    return guarded(() => listDashboardAction());
+    const snapshot = await guarded(() => listDashboardAction());
+    return { ...snapshot, dailyTotals: unpackDaily(snapshot.dailyTotals) };
   },
-  async listEntries(): Promise<ProgressEntry[]> {
-    return guarded(() => listEntriesAction());
+  async listEntries(trackerId?: string): Promise<ProgressEntry[]> {
+    return guarded(() => listEntriesAction(trackerId));
   },
   async createTracker(input: CreateTrackerInput): Promise<Tracker> {
     return guarded(() => createTrackerAction(input));
