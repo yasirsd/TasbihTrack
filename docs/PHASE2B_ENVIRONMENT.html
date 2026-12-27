@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1011 Tracker — Phase 2B Environment Confirmation</title>
+  <style>
+    :root {
+      --bg: #f6f4ef; --ink: #1c1917; --muted: #57534e; --card: #fffdf9;
+      --line: #e7e5e4; --brand: #9f1239; --ok: #166534; --ok-bg: #f0fdf4;
+      --warn: #92400e; --warn-bg: #fffbeb; --bad: #9f1239; --bad-bg: #fff1f2;
+      --info: #1e3a5f; --info-bg: #eff6ff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.55 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+    header.hero { background: linear-gradient(160deg, #1c1917 0%, #44403c 55%, #9f1239 140%); color: #fafaf9; padding: 40px 24px 32px; }
+    header.hero .wrap, main, footer .wrap { max-width: 1080px; margin: 0 auto; }
+    header.hero h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: -0.03em; }
+    header.hero p { margin: 0; color: #e7e5e4; max-width: 46rem; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill { border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 4px 10px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+    main { padding: 28px 24px 64px; }
+    nav.toc, section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 18px; }
+    nav.toc ol { margin: 0; padding-left: 1.2rem; columns: 2; }
+    nav.toc a { color: var(--brand); text-decoration: none; }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px; vertical-align: top; overflow-wrap: anywhere; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .tag { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+    .ok { background: var(--ok-bg); color: var(--ok); }
+    .partial { background: var(--warn-bg); color: var(--warn); }
+    .bad { background: var(--bad-bg); color: var(--bad); }
+    .callout { border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
+    .callout.warn { background: var(--warn-bg); color: var(--warn); }
+    .callout.bad { background: var(--bad-bg); color: var(--bad); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .stat { background: #fafaf9; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .stat b { display: block; font-size: 1.15rem; }
+    .stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+    pre { background: #1c1917; color: #fafaf9; padding: 12px 14px; border-radius: 12px; overflow: auto; }
+    footer { padding: 0 24px 40px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 720px) { nav.toc ol { columns: 1; } }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <h1>1011 Tracker — Phase 2B Environment Confirmation</h1>
+      <p>Owner-confirmed Supabase facts, local Mumbai region pin, free-plan backup design, and read-only schema checks. Nothing was pushed or deployed.</p>
+      <div class="meta">
+        <span class="pill">27 December 2026</span>
+        <span class="pill">tasbihtrack-db</span>
+        <span class="pill">Free / ap-south-1</span>
+        <span class="pill">Target bom1</span>
+        <span class="pill">Live still iad1</span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <nav class="toc">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#a">Confirmed environment</a></li>
+        <li><a href="#b">Region alignment</a></li>
+        <li><a href="#c">Free-plan backups</a></li>
+        <li><a href="#d">Read-only schema checks</a></li>
+        <li><a href="#e">Independent work</a></li>
+        <li><a href="#f">Remaining blockers</a></li>
+      </ol>
+    </nav>
+
+    <section id="a">
+      <h2>A. Owner-confirmed Supabase environment</h2>
+      <div class="grid">
+        <div class="stat"><b>Free</b><span>Plan</span></div>
+        <div class="stat"><b>Healthy</b><span>Database status</span></div>
+        <div class="stat"><b>ap-south-1</b><span>Mumbai</span></div>
+        <div class="stat"><b>None</b><span>Platform backups</span></div>
+      </div>
+      <table>
+        <thead><tr><th>Item</th><th>Owner dashboard value</th></tr></thead>
+        <tbody>
+          <tr><td>Project</td><td><code>tasbihtrack-db</code></td></tr>
+          <tr><td>Compute</td><td>Nano · CPU 3% · RAM 52% · Disk 15% · Connections 6/60</td></tr>
+          <tr><td>Last backup</td><td>No backups</td></tr>
+          <tr><td>Last migration</td><td>No migrations recorded — not proof that <code>0001</code>–<code>0005</code> are missing</td></tr>
+        </tbody>
+      </table>
+      <div class="callout warn">Free projects have no automatic backups or PITR, and can pause after low activity. Live functions were rechecked after this confirmation and still run in <code>iad1</code>.</div>
+    </section>
+
+    <section id="b">
+      <h2>B. Region alignment</h2>
+      <p>Database region <code>ap-south-1</code> maps to Vercel <code>bom1</code>. Official docs confirm <code>regions</code> in <code>vercel.json</code>, and Hobby may select any single region.</p>
+      <pre>{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"]
+}</pre>
+      <p>Committed locally as <code>ef4cd56</code>. Not pushed. After a later approved deploy, the second token of <code>x-vercel-id</code> should become <code>bom1</code>. Rollback: restore <code>iad1</code> or use Vercel Instant Rollback.</p>
+    </section>
+
+    <section id="c">
+      <h2>C. Zero-additional-cost backup strategy</h2>
+      <div class="callout bad">Until the owner takes the first encrypted dump, production has no backup.</div>
+      <ol>
+        <li>Owner runs <code>pg_dump</code> or Supabase CLI dump with schema and data, using a private non-pooling URL.</li>
+        <li>Encrypt with 7-Zip AES and a password stored separately.</li>
+        <li>Keep files outside git, on the owner PC plus an offline second copy.</li>
+        <li>Retain 7 daily, 4 weekly, and 3 monthly encrypted archives.</li>
+        <li>Restore-test only on an isolated database. Never restore into production as a drill.</li>
+        <li>Treat dumps as secrets: they contain password hashes and personal Dhikr history.</li>
+      </ol>
+      <p>No dump or restore drill was performed in this session. JSON export remains incomplete because journey events are omitted.</p>
+    </section>
+
+    <section id="d">
+      <h2>D. Read-only schema verification</h2>
+      <p>Owner file: <code>docs/sql/verify-schema-readonly.sql</code>. Run each numbered block separately in the SQL Editor. Results are catalog metadata and aggregate counts only.</p>
+      <p>Do not re-apply migrations solely because the dashboard says no migrations are recorded.</p>
+    </section>
+
+    <section id="e">
+      <h2>E. Independent work completed</h2>
+      <ul>
+        <li>Environment reports updated.</li>
+        <li>Local <code>bom1</code> pin prepared.</li>
+        <li>Free-plan backup strategy written.</li>
+        <li>Read-only schema SQL prepared and parse-checked.</li>
+        <li>Dump artifacts added to <code>.gitignore</code>.</li>
+      </ul>
+    </section>
+
+    <section id="f">
+      <h2>F. Remaining blockers</h2>
+      <ol>
+        <li>Owner runs the read-only schema SQL.</li>
+        <li>Owner takes the first encrypted production dump.</li>
+        <li>Confirm Vercel plan and Git auto-deploy.</li>
+        <li>Approve a later push of the <code>bom1</code> commit after the dump exists.</li>
+        <li>Provide an isolated non-production database before timings or restore drills.</li>
+      </ol>
+      <p>Full narrative: <code>docs/PHASE2B_ENVIRONMENT.md</code>.</p>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">1011 Tracker Phase 2B — local report only. No production credentials or dumps are included.</div>
+  </footer>
+</body>
+</html>

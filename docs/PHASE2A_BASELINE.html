@@ -122,7 +122,7 @@
         <span class="pill">main @ 69e3575</span>
         <span class="pill">Production matches 69e3575</span>
         <span class="pill">Functions in iad1</span>
-        <span class="pill">Supabase region unverified</span>
+        <span class="pill">Supabase region unverified at 2A time</span>
       </div>
     </div>
   </header>
@@ -150,7 +150,7 @@
         <div class="stat"><b>69e3575</b><span>Local, origin, GitHub main</span></div>
         <div class="stat"><b>iad1</b><span>Live function region</span></div>
         <div class="stat"><b>bom1</b><span>Edge for this client</span></div>
-        <div class="stat"><b>Unknown</b><span>Supabase DB region</span></div>
+        <div class="stat"><b>ap-south-1</b><span>Confirmed in Phase 2B</span></div>
       </div>
       <table>
         <thead><tr><th>Item</th><th>Finding</th><th>Status</th></tr></thead>
@@ -160,12 +160,12 @@
           <tr><td>Inferred Vercel project</td><td><code>yasirsds-projects</code> / <code>tasbih-track</code> from deployment hostname</td><td><span class="tag partial">Inferred</span></td></tr>
           <tr><td>Function region</td><td>Live <code>x-vercel-id</code> second token is <code>iad1</code>. No <code>vercel.json</code>.</td><td><span class="tag ok">Confirmed</span></td></tr>
           <tr><td>Vercel plan</td><td>Hobby / Pro / Enterprise not visible without dashboard</td><td><span class="tag bad">Unverified</span></td></tr>
-          <tr><td>Supabase project, region, plan, migrations</td><td>No CLI, dashboard, or <code>POSTGRES_URL</code>. Region was not guessed.</td><td><span class="tag bad">Unverified</span></td></tr>
+          <tr><td>Supabase project, region, plan, backups</td><td>Phase 2B owner confirmation: <code>tasbihtrack-db</code>, Free, Mumbai <code>ap-south-1</code>, no backups. Schema still needs read-only SQL checks.</td><td><span class="tag ok">Updated in 2B</span></td></tr>
           <tr><td>Isolated non-prod database</td><td>None on this machine. No Docker, psql, or WSL distro.</td><td><span class="tag bad">Absent</span></td></tr>
           <tr><td>Push behaviour</td><td>GitHub shows <code>vercel[bot]</code> Production deploys on recent main commits</td><td><span class="tag partial">Likely auto-deploy</span></td></tr>
         </tbody>
       </table>
-      <div class="callout warn">Owner must confirm Vercel plan and Git settings, plus Supabase region, plan, backups, and applied migrations. Do not paste database URLs, passwords, or tokens into chat.</div>
+      <div class="callout warn">Phase 2B confirmed Supabase Free / Mumbai / no backups. Still needed: Vercel plan and Git settings, applied-schema SQL results, isolated non-prod database. Do not paste database URLs, passwords, or tokens into chat. Full update: <code>docs/PHASE2B_ENVIRONMENT.md</code>.</div>
       <h3>Access gaps on this machine</h3>
       <p>Missing: <code>.env.local</code>, Vercel CLI, Supabase CLI, <code>gh</code>, <code>psql</code>, Docker, local Postgres, WSL distro, <code>~/.vercel</code>, <code>~/.supabase</code>. Process env has no <code>POSTGRES_URL</code> or <code>SESSION_SECRET</code>.</p>
     </section>
@@ -189,7 +189,7 @@
 
     <section id="c">
       <h2>C. Database and backup readiness</h2>
-      <div class="callout warn">This project’s Supabase plan, backup list, retention, and PITR flag were not visible. Public docs: Free has no automatic backups or PITR; Pro has daily 7-day backups; PITR is a paid add-on and replaces the current database on restore.</div>
+      <div class="callout warn">Phase 2B: owner confirmed Free plan and no backups. Free projects have no automatic backups or PITR. Manual encrypted dumps are required.</div>
       <h3>Existing JSON export is incomplete</h3>
       <p>Backup version 2 exports non-deleted trackers and progress entries for one user. It omits <code>tracker_events</code>. Import deletes that user’s trackers, then reinserts trackers and entries with new IDs. Journey history is not restored. Per-user JSON is not a sufficient sole backup.</p>
       <h3>Secure procedure</h3>
@@ -236,15 +236,13 @@
 
     <section id="f">
       <h2>F. Recommended region configuration</h2>
-      <div class="callout warn">Final pin waits for the confirmed Supabase region. Production region was not changed. The database will not be migrated.</div>
-      <p>Pin functions to the Vercel region that matches the database. If the database is Mumbai <code>ap-south-1</code>, pin <code>bom1</code>. If it is already <code>us-east-1</code>, functions are already colocated in <code>iad1</code>.</p>
-      <p>Hobby allows one function region; Pro allows three. <code>bom1</code> is a supported Vercel compute region. This project’s plan is unverified. A single-region pin is valid on Hobby and Pro.</p>
-      <p>Proposed file, not added in this phase:</p>
+      <div class="callout warn">Phase 2B confirmed Mumbai <code>ap-south-1</code>. Local <code>vercel.json</code> now pins <code>bom1</code>. Production is still <code>iad1</code> because nothing was pushed.</div>
+      <p>Hobby allows one function region; Pro allows three. <code>bom1</code> is a supported Vercel compute region. A single-region pin is valid on Hobby and Pro.</p>
       <pre>{
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["bom1"]
 }</pre>
-      <p>Replace <code>bom1</code> after the owner confirms the DB region. Verify with the second token of <code>x-vercel-id</code>. Roll back by restoring <code>iad1</code> or using Vercel Instant Rollback.</p>
+      <p>After an approved deploy, verify with the second token of <code>x-vercel-id</code>. Roll back by restoring <code>iad1</code> or using Vercel Instant Rollback.</p>
     </section>
 
     <section id="g">
@@ -279,14 +277,14 @@
       <table>
         <thead><tr><th>ID</th><th>Item</th></tr></thead>
         <tbody>
-          <tr><td>I1</td><td>Confirm Supabase database region</td></tr>
-          <tr><td>I2</td><td>Confirm Supabase plan, backups, and PITR</td></tr>
-          <tr><td>I3</td><td>Confirm production migrations <code>0001</code>–<code>0005</code></td></tr>
+          <tr><td>I1</td><td>Resolved in Phase 2B: Mumbai <code>ap-south-1</code></td></tr>
+          <tr><td>I2</td><td>Resolved in Phase 2B: Free plan, no backups, no PITR</td></tr>
+          <tr><td>I3</td><td>Run <code>docs/sql/verify-schema-readonly.sql</code>; dashboard “no migrations recorded” is not conclusive</td></tr>
           <tr><td>I4</td><td>Confirm Vercel plan</td></tr>
           <tr><td>I5</td><td>Provide an isolated non-production database</td></tr>
           <tr><td>I6 / I7</td><td>Authenticated baseline and restore drill, after I5</td></tr>
           <tr><td>I9</td><td>Confirm Git auto-deploy before any push</td></tr>
-          <tr><td>I10 / I11</td><td>Approve recovery design and later region pin</td></tr>
+          <tr><td>I10 / I11</td><td>Approve recovery design; local <code>bom1</code> pin is prepared and still needs deploy approval</td></tr>
           <tr><td>I12</td><td>Review production dependency advisories; no blind upgrade</td></tr>
         </tbody>
       </table>

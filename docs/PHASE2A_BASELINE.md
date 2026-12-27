@@ -13,6 +13,8 @@ This phase preserves the existing application, all user accounts, all trackers, 
 
 Incomplete and unverified checks are listed explicitly. Authenticated performance numbers were **not** fabricated.
 
+**Phase 2B update (27 December 2026):** the owner confirmed from the Supabase dashboard that project `tasbihtrack-db` is on the Free plan, Healthy, in South Asia (Mumbai) / `ap-south-1`, with no platform backups. See `docs/PHASE2B_ENVIRONMENT.md`. Production functions were still measured in `iad1` after that confirmation. Local `vercel.json` now pins `bom1` and has not been pushed.
+
 ---
 
 ## A. Confirmed environment information
@@ -57,10 +59,10 @@ There is **no authorized local database session** on this machine.
 | Inferred Vercel team/project | `yasirsds-projects` / `tasbih-track` | Inferred from deployment hostname only |
 | Function execution region | `iad1` (US East) | Confirmed from live `x-vercel-id` |
 | Edge that accepted this investigation request | `bom1` (Mumbai) | Confirmed from live `x-vercel-id` |
-| `vercel.json` | Absent | Confirmed |
-| Function region pin in repo | None; Vercel default is `iad1` | Confirmed |
+| `vercel.json` | Absent during Phase 2A. Phase 2B added a local `bom1` pin; not deployed. | Updated in Phase 2B |
+| Function region pin in repo | None during Phase 2A; Vercel default is `iad1` | Confirmed at Phase 2A time |
 | Vercel plan (Hobby / Pro / Enterprise) | **Unknown** | Dashboard / CLI access unavailable |
-| Function-region support under current plan | Hobby = 1 region; Pro = 3; Enterprise = all. `bom1` is a supported compute region on current Vercel docs. Whether **this** project’s plan can pin `bom1` is **unverified** until the owner confirms the plan. | Partially confirmed from public docs |
+| Function-region support under current plan | Hobby = 1 region; Pro = 3; Enterprise = all. `bom1` is a supported compute region. Owner later said the project should stay on free plans. A single-region `bom1` pin is valid on Hobby. | Confirmed from public docs |
 
 Live headers observed on 27 December 2026:
 
@@ -74,13 +76,13 @@ Live headers observed on 27 December 2026:
 | Item | Finding | Status |
 | --- | --- | --- |
 | How the app uses Supabase | Managed Postgres via `pg` and `POSTGRES_URL`. No Supabase Auth, PostgREST, or Realtime. | Confirmed from code |
-| Project ref | **Unknown** | No dashboard, CLI, or env access |
-| Actual database region | **Unknown — not guessed** | Blocked |
-| Plan (Free / Pro / Team) | **Unknown** | Blocked |
-| Production migration level | Repo contains `0001`–`0005`. Whether production has applied all five is **unverified**. | Blocked |
+| Project name | `tasbihtrack-db` | Owner dashboard, Phase 2B |
+| Actual database region | South Asia (Mumbai), AWS `ap-south-1` | Owner dashboard, Phase 2B |
+| Plan | Free | Owner dashboard, Phase 2B |
+| Status / compute | Healthy, Nano; CPU 3%, RAM 52%, disk 15%, connections 6/60 | Owner dashboard, Phase 2B |
+| Platform backups | Last backup: none | Owner dashboard, Phase 2B |
+| Production migration level | Dashboard: no migrations recorded. Repo contains `0001`–`0005`. Applied schema still needs the read-only SQL checks. | Partially confirmed |
 | Isolated non-production database | **None found** | Confirmed absent on this machine |
-
-The Supabase region must be read from the owner’s dashboard: **Project Settings → General → Region**, or from the host in the pooled connection string **without sharing the password**. Example shape only: `aws-0-<region>.pooler.supabase.com`. Do not paste the full URL into chat or agent logs.
 
 ### A.5 Git push and automatic deployment
 
@@ -127,7 +129,9 @@ Production currently matches commit `69e3575`. Phase 2A code and docs exist only
 
 ## C. Database and backup readiness
 
-### C.1 Platform backup availability — project status unverified
+### C.1 Platform backup availability
+
+**Phase 2B:** owner confirmed Free plan and **no backups**. Free projects have no automatic backups and no PITR.
 
 Public Supabase documentation (checked 27 December 2026):
 
@@ -140,7 +144,7 @@ Public Supabase documentation (checked 27 December 2026):
 
 PITR, when enabled, replaces daily backups and has a worst-case RPO of about two minutes. Restoring PITR **replaces** the current database. Supabase’s own guidance is to restore into a **new project** when current data must be preserved.
 
-**This project’s plan, backup list, retention, and PITR flag were not visible.** They remain unverified. Do not assume Free or Pro.
+Phase 2A could not see the dashboard. Phase 2B owner confirmation: Free plan, no backups, no PITR.
 
 ### C.2 Existing export / import
 
@@ -309,7 +313,7 @@ Repeat the sheet for the long-history user.
 
 Pin Vercel functions to the compute region that matches the **confirmed** Supabase database region. Do not pin from user geography alone. Mumbai users currently enter at `bom1`, then wait for `iad1` functions. If the database is also far from `iad1`, every query pays a second long hop.
 
-**The Supabase region is unconfirmed. No production region change is proposed as a final pin yet.**
+Phase 2A left the region unconfirmed. Phase 2B owner confirmation: database is Mumbai `ap-south-1`, so the target function region is `bom1`.
 
 ### F.2 Mapping to use after the owner confirms the DB region
 
@@ -332,9 +336,9 @@ If the database is in Mumbai, `bom1` is the suitable function region for both qu
 - Hobby has been allowed to choose a non-`iad1` region, including `bom1`, since 2022.
 - This project’s plan is unverified. A single-region pin is valid on Hobby and Pro. Do not list multiple regions unless the plan is Pro or higher.
 
-### F.4 Exact proposed configuration (do not apply yet)
+### F.4 Configuration
 
-After the owner confirms the DB region, add `vercel.json`:
+Phase 2B added local `vercel.json`:
 
 ```json
 {
@@ -343,9 +347,7 @@ After the owner confirms the DB region, add `vercel.json`:
 }
 ```
 
-Replace `bom1` with the mapped region from F.2. Equivalent dashboard path: Project → Settings → Functions → Function Regions.
-
-This file was **not** added in Phase 2A, because the DB region is unknown and a push to `main` would deploy.
+Official Vercel docs: `regions` overrides the dashboard function region; Hobby may select any single region. The file is committed locally and has **not** been pushed or deployed. Production remains `iad1` until an approved deploy.
 
 ### F.5 Expected improvement
 
@@ -537,17 +539,17 @@ If a later phase implements the CLI, its README should say: run it yourself; do 
 
 | ID | Blocker / decision | Needed from owner |
 | --- | --- | --- |
-| I1 | Supabase database region unknown | Dashboard region, or pooler hostname region token only |
-| I2 | Supabase plan, backups, PITR unknown | Plan name and Backups page status |
-| I3 | Production migration level unknown | Confirm `0001`–`0005` applied |
-| I4 | Vercel plan unknown | Hobby or Pro |
+| I1 | Supabase database region | **Resolved in Phase 2B:** Mumbai `ap-south-1` |
+| I2 | Supabase plan, backups, PITR | **Resolved in Phase 2B:** Free, no backups, no PITR |
+| I3 | Production migration level unknown | Run `docs/sql/verify-schema-readonly.sql` |
+| I4 | Vercel plan unknown | Hobby or Pro; owner intends free plans |
 | I5 | No isolated non-production database | Second project or local Postgres + synthetic data |
 | I6 | Authenticated baseline not measured | Depends on I5 |
 | I7 | Restore drill not run | Depends on I5 and a private dump |
 | I8 | Vercel/Supabase CLI not installed | Optional; dashboards are enough |
 | I9 | Confirm Git auto-deploy before any push | Vercel Git settings |
 | I10 | Approve recovery design in section H | Yes / changes |
-| I11 | Approve later region pin after I1 | Yes, after region is known |
+| I11 | Approve later region pin | Local `bom1` pin prepared in Phase 2B; deploy still needs approval |
 | I12 | Production dependency advisories | Review section D/quality; no blind upgrade in 2A |
 
 ---

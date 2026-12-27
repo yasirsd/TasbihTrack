@@ -11,4 +11,10 @@ build
 next-env.d.ts
 .turbo
 coverage
+*.dump
+*.dump.enc
+*.backup
+*.sql.gz
+/backups/
+/owner-backups/
 
