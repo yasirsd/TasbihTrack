@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeConnectionString } from "./pg-config.mjs";
+import {
+  buildAppPgConfig,
+  isLocalIsolatedDatabaseUrl,
+  isRemoteProductionLikeUrl,
+  sanitizeConnectionString,
+} from "./pg-config.mjs";
 
 describe("sanitizeConnectionString", () => {
   it("removes sslmode", () => {
@@ -49,5 +54,48 @@ describe("sanitizeConnectionString", () => {
 
   it("throws on empty input", () => {
     expect(() => sanitizeConnectionString("")).toThrow();
+  });
+});
+
+describe("local isolated database safeguards", () => {
+  const localUrl =
+    "postgres://tasbihtrack_dev:secret@127.0.0.1:55432/tasbihtrack_dev";
+  const supabaseUrl =
+    "postgres://u:p@aws-0-ap-south-1.pooler.supabase.com:6543/postgres";
+
+  it("identifies only localhost tasbihtrack_dev as the isolated database", () => {
+    expect(isLocalIsolatedDatabaseUrl(localUrl)).toBe(true);
+    expect(
+      isLocalIsolatedDatabaseUrl(
+        "postgres://tasbihtrack_dev:secret@localhost:55432/tasbihtrack_dev",
+      ),
+    ).toBe(true);
+    expect(isLocalIsolatedDatabaseUrl(supabaseUrl)).toBe(false);
+    expect(
+      isLocalIsolatedDatabaseUrl(
+        "postgres://tasbihtrack_dev:secret@127.0.0.1:55432/postgres",
+      ),
+    ).toBe(false);
+  });
+
+  it("flags Supabase hosts as production-like", () => {
+    expect(isRemoteProductionLikeUrl(supabaseUrl)).toBe(true);
+    expect(isRemoteProductionLikeUrl(localUrl)).toBe(false);
+  });
+
+  it("allows non-TLS only for the isolated local database with the explicit flag", () => {
+    const config = buildAppPgConfig(localUrl, { TASBIHTRACK_LOCAL_DB: "1" });
+    expect(config.ssl).toBe(false);
+    expect(config.connectionString).toContain("tasbihtrack_dev");
+  });
+
+  it("refuses a local URL without the explicit flag", () => {
+    expect(() => buildAppPgConfig(localUrl, {})).toThrow(/TASBIHTRACK_LOCAL_DB=1/);
+  });
+
+  it("refuses to apply the local flag to a Supabase URL", () => {
+    expect(() =>
+      buildAppPgConfig(supabaseUrl, { TASBIHTRACK_LOCAL_DB: "1" }),
+    ).toThrow(/production fallback/);
   });
 });

@@ -21,6 +21,7 @@ export default defineConfig({
       "lib/**/*.test.mts",
       "components/**/*.test.ts",
       "components/**/*.test.tsx",
+      "scripts/**/*.test.mjs",
     ],
   },
 });

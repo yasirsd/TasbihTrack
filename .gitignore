@@ -17,4 +17,5 @@ coverage
 *.sql.gz
 /backups/
 /owner-backups/
+/.local/
 

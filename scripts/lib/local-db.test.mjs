@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { assertNotProductionUrl } from "./local-db.mjs";
+
+describe("local database command guards", () => {
+  it("accepts the isolated development URL", () => {
+    expect(() =>
+      assertNotProductionUrl(
+        "postgres://tasbihtrack_dev:secret@127.0.0.1:55432/tasbihtrack_dev",
+        "test",
+      ),
+    ).not.toThrow();
+  });
+
+  it("refuses Supabase and other remote URLs", () => {
+    expect(() =>
+      assertNotProductionUrl(
+        "postgres://u:p@aws-0-ap-south-1.pooler.supabase.com:6543/postgres",
+        "test",
+      ),
+    ).toThrow(/isolated/);
+    expect(() =>
+      assertNotProductionUrl(
+        "postgres://u:p@db.example.supabase.co:5432/postgres",
+        "test",
+      ),
+    ).toThrow(/isolated/);
+  });
+});
