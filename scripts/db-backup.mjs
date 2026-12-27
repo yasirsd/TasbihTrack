@@ -56,7 +56,11 @@ async function writeCopyDump(client, outfile) {
     );
     const columnList = cols.rows.map((row) => row.column_name).join(", ");
     chunks.push(`truncate public.${table} cascade;\n`);
-    const data = await client.query(`select ${columnList} from public.${table}`);
+    // Preserve PostgreSQL dates and timestamp precision (no JS timezone conversion).
+    const data = await client.query({
+      text: `select ${columnList} from public.${table}`,
+      types: { getTypeParser: () => value => value },
+    });
     chunks.push(`-- ${table} rows: ${data.rowCount}\n`);
     for (const row of data.rows) {
       const values = cols.rows.map((col) => sqlLiteral(row[col.column_name]));
@@ -112,7 +116,7 @@ async function main() {
   const serverMajor = parseServerMajor(version.rows[0].v);
   const pgDump = findPgDump();
 
-  const dir = backupDir();
+  const dir = testMode ? path.resolve(".local", "backups") : backupDir();
   fs.mkdirSync(dir, { recursive: true });
   const base = `1011-local-${stamp()}`;
   const encryptedPath = path.join(dir, `${base}.dump.enc`);
@@ -160,7 +164,9 @@ async function main() {
       }
       method = "pg_dump-custom";
     } else {
+      await client.query("begin isolation level repeatable read read only");
       await writeCopyDump(client, tmpPlain);
+      await client.query("commit");
     }
 
     encryptFile(tmpPlain, encryptedPath, passphrase);
