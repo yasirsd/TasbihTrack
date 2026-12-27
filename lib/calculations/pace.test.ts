@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProgressEntry, Tracker } from "@/lib/data/types";
 import {
   computePace,
@@ -89,15 +89,107 @@ describe("currentStreakDays", () => {
 });
 
 describe("weeklyComparison", () => {
-  it("returns diff when both weeks have entries", () => {
-    const today = todayKey();
-    const eightDaysAgo = shiftDayKey(today, -8);
-    const w = weeklyComparison([e(200, today), e(100, eightDaysAgo)]);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Freeze the local clock. weeklyComparison uses todayKey(), which is local. */
+  function freezeLocal(year: number, monthIndex: number, day: number, hour = 12) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(year, monthIndex, day, hour, 0, 0, 0));
+  }
+
+  it("returns diff when both weeks have entries on a Wednesday", () => {
+    // 2026-12-23 is a Wednesday. Week starts Sunday 2026-12-20.
+    freezeLocal(2026, 11, 23);
+    const w = weeklyComparison([e(200, "2026-12-23"), e(100, "2026-12-16")]);
     expect(w.thisWeek).toBe(200);
     expect(w.lastWeek).toBe(100);
     expect(w.diffPercent).toBe(100);
   });
+
+  it("treats Sunday as the first day of this week, so eight days ago is not last week", () => {
+    // 2026-12-27 is a Sunday. Last week is 2026-12-20 .. 2026-12-26.
+    // Eight days before Sunday is Saturday 2026-12-19, which belongs to the
+    // week before last. The previous relative-date test failed on Sundays
+    // because it assumed today-8 always landed in last week.
+    freezeLocal(2026, 11, 27);
+    const w = weeklyComparison([
+      e(200, "2026-12-27"),
+      e(100, "2026-12-19"),
+      e(50, "2026-12-26"),
+    ]);
+    expect(w.thisWeek).toBe(200);
+    expect(w.lastWeek).toBe(50);
+    expect(w.diffPercent).toBe(300);
+  });
+
+  it("includes Saturday as the last day of the current week", () => {
+    // 2026-12-26 is a Saturday. This week: 2026-12-20 .. 2026-12-26.
+    freezeLocal(2026, 11, 26);
+    const w = weeklyComparison([
+      e(80, "2026-12-26"),
+      e(20, "2026-12-20"),
+      e(40, "2026-12-19"),
+    ]);
+    expect(w.thisWeek).toBe(100);
+    expect(w.lastWeek).toBe(40);
+    expect(w.diffPercent).toBe(150);
+  });
+
+  it("counts Sunday with Monday because the week starts on Sunday", () => {
+    // 2026-12-28 is a Monday. This week started Sunday 2026-12-27.
+    freezeLocal(2026, 11, 28);
+    const w = weeklyComparison([
+      e(30, "2026-12-28"),
+      e(70, "2026-12-27"),
+      e(10, "2026-12-26"),
+    ]);
+    expect(w.thisWeek).toBe(100);
+    expect(w.lastWeek).toBe(10);
+  });
+
+  it("returns a null percent when last week has no entries", () => {
+    freezeLocal(2026, 11, 23);
+    const w = weeklyComparison([e(200, "2026-12-23")]);
+    expect(w.thisWeek).toBe(200);
+    expect(w.lastWeek).toBe(0);
+    expect(w.diffPercent).toBeNull();
+  });
+
+  it("uses the local calendar day at the IST midnight boundary", () => {
+    // 2026-12-26 18:30 UTC == 2026-12-27 00:00 IST. The suite runs in the
+    // machine local zone; freeze an instant and assert against todayKey()
+    // so the expectation follows the same local-date rule as production.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T18:30:00.000Z"));
+    const today = todayKey();
+    const yesterday = shiftDayKey(today, -1);
+    const w = weeklyComparison([e(15, today), e(9, yesterday)]);
+    expect(w.thisWeek + w.lastWeek).toBeGreaterThanOrEqual(15);
+    expect([w.thisWeek, w.lastWeek]).toContain(15);
+    // Yesterday is either still this week (Mon-Sat) or last week (Sunday).
+    if (parseLocalDay(today) === 0) {
+      expect(w.thisWeek).toBe(15);
+      expect(w.lastWeek).toBe(9);
+    } else {
+      expect(w.thisWeek).toBe(24);
+    }
+  });
+
+  it("uses the local calendar day just before the IST midnight boundary", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T18:29:00.000Z"));
+    const today = todayKey();
+    const w = weeklyComparison([e(11, today)]);
+    expect(w.thisWeek).toBe(11);
+  });
 });
+
+function parseLocalDay(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1).getDay();
+}
 
 describe("smartQuickAmounts", () => {
   it("returns defaults for empty history", () => {
