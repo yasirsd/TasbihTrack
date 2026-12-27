@@ -1,7 +1,21 @@
 import "server-only";
+import fs from "node:fs";
 import { Pool, types, type PoolClient } from "pg";
 import { env } from "./env";
 import { buildAppPgConfig } from "./pg-config.mjs";
+
+function logLocalQuery(text: string) {
+  const dest = process.env.TASBIH_LOCAL_QUERY_LOG;
+  if (!dest || process.env.TASBIHTRACK_LOCAL_DB !== "1") return;
+  try {
+    fs.appendFileSync(
+      dest,
+      `${JSON.stringify({ t: Date.now(), sql: text.replace(/\s+/g, " ").trim() })}\n`,
+    );
+  } catch {
+    /* measurement-only; never fail a request because logging failed */
+  }
+}
 
 // bigint columns → JS number (safe up to 2^53 = 9,007,199,254,740,992).
 // Progress amounts and targets easily fit — we validate against 10^15 at the boundary.
@@ -33,6 +47,7 @@ export async function query<T = Record<string, unknown>>(
   params?: unknown[],
 ): Promise<T[]> {
   const pool = getPool();
+  logLocalQuery(text);
   const res = await pool.query({ text, values: params as never[] });
   return res.rows as T[];
 }
@@ -48,6 +63,15 @@ export async function queryOne<T = Record<string, unknown>>(
 export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   const pool = getPool();
   const client = await pool.connect();
+  const originalQuery = client.query;
+  if (process.env.TASBIHTRACK_LOCAL_DB === "1" && process.env.TASBIH_LOCAL_QUERY_LOG) {
+    client.query = ((...args: unknown[]) => {
+      const first = args[0];
+      const text = typeof first === "string" ? first : (first as { text?: string } | undefined)?.text;
+      if (typeof text === "string") logLocalQuery(text);
+      return originalQuery.call(client, ...(args as Parameters<typeof originalQuery>));
+    }) as typeof client.query;
+  }
   try {
     await client.query("begin");
     const result = await fn(client);
@@ -61,6 +85,7 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
     }
     throw err;
   } finally {
+    client.query = originalQuery as typeof client.query;
     client.release();
   }
 }

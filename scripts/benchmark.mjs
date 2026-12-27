@@ -5,6 +5,7 @@
 //
 // Usage: npm run benchmark
 
+import { prepareLocal } from "./lib/phase3-local.mjs";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -227,12 +228,9 @@ async function measureAddProgress() {
      values ($1,$2,1,current_date,'benchmark')`,
     [user.rows[0].id, tracker.rows[0].id],
   );
-  await client.query("commit");
+  await client.query("rollback");
   const ms = Number((performance.now() - start).toFixed(2));
-  await client.query(
-    "delete from progress_entries where user_id = $1 and note = 'benchmark'",
-    [user.rows[0].id],
-  );
+
   await client.end();
   return ms;
 }
@@ -256,10 +254,10 @@ async function runHttpBenchmarks() {
     return { skipped: true, reason: "production build missing" };
   }
   loadDevelopmentEnv();
-  const child = spawn("npx", ["next", "start", "-p", "3011"], {
+  const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3011"], {
     env: { ...process.env, NODE_ENV: "production" },
     stdio: "ignore",
-    shell: true,
+    shell: false,
     windowsHide: true,
   });
   try {
@@ -305,6 +303,7 @@ async function runHttpBenchmarks() {
 }
 
 async function main() {
+  await prepareLocal(3011);
   console.log("1011 Tracker local benchmarks");
   console.log("These measurements are local/isolated. They are not production timings.");
   const calculations = runCalculationBenchmarks();
@@ -325,7 +324,7 @@ async function main() {
   console.log("Isolated database benchmarks:");
   for (const row of db) {
     console.log(
-      `${row.user}: login=${row.loginLookupMs}ms session=${row.sessionLookupMs}ms dashboardFull=${(row.dashboardTrackersMs + row.dashboardEntriesMs).toFixed(2)}ms dashboardDaily=${row.dashboardDailyMs}ms dashboardRecent=${row.dashboardRecentMs}ms detail=${row.trackerDetailMs}ms history=${row.historyMs}ms queries=${row.queryCountForDashboard} payload=${row.payloadBytes}B summaryPayload=${row.summaryBytes}B entries=${row.entryCount} dailyRows=${row.dailyCount}`,
+      `${row.user}: login=${row.loginLookupMs}ms session=${row.sessionLookupMs}ms dashboardFull=${(row.dashboardTrackersMs + row.dashboardEntriesMs).toFixed(2)}ms dashboardDaily=${row.dashboardDailyMs}ms dashboardRecent=${row.dashboardRecentMs}ms detail=${row.trackerDetailMs}ms history=${row.historyMs}ms queries=${row.queryCountForDashboard} payload=${row.payloadBytes}B unpackedRawSummary=${row.summaryBytes}B entries=${row.entryCount} dailyRows=${row.dailyCount}`,
     );
   }
 
