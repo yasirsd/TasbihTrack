@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assertNotProductionUrl } from "./local-db.mjs";
 
@@ -24,5 +25,12 @@ describe("local database command guards", () => {
         "test",
       ),
     ).toThrow(/isolated/);
+  });
+
+  it("keeps the local database password out of pg_dump arguments", () => {
+    const source = fs.readFileSync(new URL("../db-backup.mjs", import.meta.url), "utf8");
+    expect(source).toMatch(/PGPASSWORD/);
+    expect(source).not.toMatch(/--dbname", secretsUrl/);
+    expect(source).not.toMatch(/--dbname", url/);
   });
 });

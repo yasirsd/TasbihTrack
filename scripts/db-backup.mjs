@@ -11,9 +11,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  LOCAL_DB,
   assertNotProductionUrl,
   connectLocal,
   loadDevelopmentEnv,
+  loadLocalSecrets,
   localDatabaseUrl,
 } from "./lib/local-db.mjs";
 import { encryptFile, verifyEncryptedArchive } from "./lib/backup-crypto.mjs";
@@ -127,11 +129,31 @@ async function main() {
           `pg_dump major version ${pgDump.major} is older than server major version ${serverMajor}.`,
         );
       }
-      const secretsUrl = localDatabaseUrl();
+      const secrets = loadLocalSecrets();
+      if (!secrets?.password) {
+        throw new Error("Local database secrets are missing. Run npm run db:dev first.");
+      }
       const dump = spawnSync(
         pgDump.bin,
-        ["--format=custom", "--no-owner", "--no-acl", "--file", tmpPlain, "--dbname", secretsUrl],
-        { encoding: "utf8" },
+        [
+          "--format=custom",
+          "--no-owner",
+          "--no-acl",
+          "--file",
+          tmpPlain,
+          "--host",
+          LOCAL_DB.host,
+          "--port",
+          String(LOCAL_DB.port),
+          "--username",
+          LOCAL_DB.user,
+          "--dbname",
+          LOCAL_DB.database,
+        ],
+        {
+          encoding: "utf8",
+          env: { ...process.env, PGPASSWORD: secrets.password },
+        },
       );
       if (dump.status !== 0) {
         throw new Error("pg_dump failed.");

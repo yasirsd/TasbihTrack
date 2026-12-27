@@ -4,7 +4,7 @@ export function buildPgConfig(url: string): {
   connectionString: string;
   ssl: { ca: string };
 };
-export const LOCAL_DEV_DATABASE: string;
+export declare const LOCAL_DEV_DATABASE: string;
 export function inspectDatabaseUrl(url: string): {
   hostname: string;
   database: string;
