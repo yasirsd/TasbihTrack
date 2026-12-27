@@ -376,6 +376,29 @@ avatar_leftovers as (
       )[1]::text::int
     end as leftover_count
 ),
+migration_catalog as (
+  select c.oid, n.oid as schema_oid
+  from pg_catalog.pg_class c
+  join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'supabase_migrations' and c.relname = 'schema_migrations'
+    and c.relkind in ('r', 'p')
+),
+migration_history as (
+  select case
+    when not exists (select 1 from migration_catalog) then 'absent'
+    when not exists (
+      select 1 from migration_catalog m
+      join pg_attribute a on a.attrelid = m.oid and a.attname = 'version' and not a.attisdropped
+      where has_schema_privilege(m.schema_oid, 'USAGE') and has_table_privilege(m.oid, 'SELECT')
+        and not row_security_active(m.oid)
+    ) then 'unavailable'
+    when (xpath('/table/row/recorded/text()', query_to_xml(
+      'select exists(select 1 from supabase_migrations.schema_migrations where version is not null) as recorded',
+      false, false, ''
+    )))[1]::text::boolean then 'recorded'
+    else 'empty'
+  end as state
+),
 checks as (
   select
     1 as check_id,
@@ -623,21 +646,15 @@ checks as (
   select
     10,
     'Optional Supabase CLI migration history',
-    case
-      when to_regclass('supabase_migrations.schema_migrations') is null then 'UNKNOWN'
-      else 'PASS'
+    case when state = 'recorded' then 'PASS' else 'UNKNOWN' end,
+    case state
+      when 'absent' then 'Optional migration history is absent. SQL may have been applied by hand.'
+      when 'unavailable' then 'Optional history is unreadable or lacks the version column.'
+      when 'empty' then 'Optional history has no recorded versions.'
+      else 'History contains version information. This does not establish which application migrations ran.'
     end,
-    case
-      when to_regclass('supabase_migrations.schema_migrations') is null then
-        'Optional table supabase_migrations.schema_migrations is absent. This does not prove migrations 0001-0005 are missing.'
-      else
-        'Optional CLI migration history table is present.'
-    end,
-    case
-      when to_regclass('supabase_migrations.schema_migrations') is null then
-        'No action required if SQL was applied by hand. Use the catalog checks above as the source of truth.'
-      else 'None.'
-    end
+    'Use the schema checks to verify the application objects independently.'
+  from migration_history
 
   union all
   select

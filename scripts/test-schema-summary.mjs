@@ -174,6 +174,16 @@ async function main() {
     },
   );
 
+  await withFixture(secrets, "tasbihtrack_verify_history", async client => {
+    await client.query("create schema supabase_migrations");
+    await client.query("create table supabase_migrations.schema_migrations(version text)");
+    assert(statusOf(await runSummary(client), 10) === "UNKNOWN", "Empty version history cannot pass");
+    await client.query("insert into supabase_migrations.schema_migrations values ('test')");
+  }, async rows => {
+    assert(statusOf(rows, 10) === "PASS", "History should detect a version without exposing it");
+    assert(statusOf(rows, 1) === "FAIL", "History alone cannot certify application tables");
+  });
+
   await withFixture(secrets, "tasbihtrack_verify_definition", async client => {
     await applyMigrations(client);
     await client.query("drop index public.entries_user_date_idx");
