@@ -25,6 +25,7 @@ vi.mock("@/lib/cache/local-cache", () => ({
   readCachedSession: vi.fn(async () => null),
   clearCachedSession: vi.fn(async () => undefined),
   clearSnapshot: vi.fn(async () => undefined),
+  retainOnlySnapshot: vi.fn(async (_active: () => string | null) => undefined),
   clearQueueForUser: vi.fn(async () => undefined),
 }));
 
@@ -96,5 +97,24 @@ describe("CloudAuthService session init race", () => {
     await initPromise;
 
     expect(service.currentSession()?.user.username).toBe("bench_small");
+  });
+
+  it("drops inactive snapshots on revocation and account switch while keeping queued writes", async () => {
+    const cache = await import("@/lib/cache/local-cache");
+    const kept: Array<string | null> = [];
+    vi.mocked(cache.retainOnlySnapshot).mockImplementation(async (active) => {
+      kept.push(active());
+    });
+    const { CloudAuthService } = await import("./cloud-auth-service");
+    const service = new CloudAuthService();
+    currentUserAction.mockResolvedValueOnce({ ok: true, user });
+    await service.init();
+    currentUserAction.mockResolvedValueOnce({ ok: false, code: "unauthorized" });
+    await service.init();
+    loginAction.mockResolvedValueOnce({ ok: true, user: { ...user, id: "user-2" } });
+    await service.signIn("bench_medium", "synthetic", true);
+    expect(kept).toEqual(["user-1", null, "user-2"]);
+    expect(cache.clearQueueForUser).not.toHaveBeenCalled();
+    vi.mocked(cache.retainOnlySnapshot).mockImplementation(async () => undefined);
   });
 });

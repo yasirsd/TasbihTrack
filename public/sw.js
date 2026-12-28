@@ -9,7 +9,7 @@
  * current app shell VERSION nor the current AVATAR_CACHE_NAME is
  * dropped. That's how the pre-Phase-6 "tasbih-v1" cache and any
  * previous dapvatar version's cache get cleaned up automatically. */
-const VERSION = "1011-v8";
+const VERSION = "1011-v9";
 /* 1011 curated avatar asset set version. Bumping this string picks a
  * fresh cache namespace so upgraded assets can never conflict with
  * cached bytes from a previous version. */

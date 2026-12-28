@@ -97,6 +97,27 @@ export async function clearSnapshot(userId: string): Promise<void> {
   }
 }
 
+/**
+ * Remove cached snapshots for every account except the active one.
+ * The offline write queue is a separate store and is left untouched.
+ */
+export async function retainOnlySnapshot(activeUserId: () => string | null): Promise<void> {
+  try {
+    const db = await getDb();
+    const tx = db.transaction("cache", "readwrite");
+    const keys = await tx.store.getAllKeys();
+    const active = activeUserId();
+    for (const key of keys) {
+      if (String(key).startsWith("snapshot:") && key !== `snapshot:${active}`) {
+        void tx.store.delete(key);
+      }
+    }
+    await tx.done;
+  } catch {
+    /* ignore */
+  }
+}
+
 const SESSION_CACHE_KEY = "session:last";
 
 export async function writeCachedSession(session: unknown): Promise<void> {

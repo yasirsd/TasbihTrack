@@ -24,6 +24,7 @@ import {
   clearQueueForUser,
   clearSnapshot,
   readCachedSession,
+  retainOnlySnapshot,
   writeCachedSession,
 } from "@/lib/cache/local-cache";
 
@@ -64,6 +65,10 @@ export class CloudAuthService implements AuthService {
     this.sessionEpoch += 1;
   }
 
+  private dropInactiveSnapshots() {
+    void retainOnlySnapshot(() => this.session?.user.id ?? null).catch(() => undefined);
+  }
+
   onChange(listener: (session: AuthSession | null) => void): () => void {
     this.listeners.add(listener);
     return () => {
@@ -96,6 +101,7 @@ export class CloudAuthService implements AuthService {
       this.session = user ? toSession(user) : null;
       if (this.session) await writeCachedSession(this.session).catch(() => undefined);
       else await clearCachedSession().catch(() => undefined);
+      this.dropInactiveSnapshots();
       this.emit();
     } catch {
       // A failed online request is never permission to restore a cached identity.
@@ -116,6 +122,7 @@ export class CloudAuthService implements AuthService {
     markLogout(false);
     this.session = toSession(res.user);
     await writeCachedSession(this.session).catch(() => undefined);
+    this.dropInactiveSnapshots();
     this.emit();
     return { ok: true, session: this.session };
   }
@@ -133,6 +140,7 @@ export class CloudAuthService implements AuthService {
     markLogout(false);
     this.session = toSession(res.user);
     await writeCachedSession(this.session).catch(() => undefined);
+    this.dropInactiveSnapshots();
     this.emit();
     return { ok: true, session: this.session };
   }
