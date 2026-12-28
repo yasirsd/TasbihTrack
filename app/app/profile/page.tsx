@@ -17,6 +17,7 @@ import { useData } from "@/components/data/data-context";
 import { exportBackupAction, importBackupAction } from "@/lib/server/actions/backup-actions";
 import type { CloudBackupPayload } from "@/lib/server/actions/backup-schema";
 import { AppearanceSettings } from "@/components/appearance/appearance-settings";
+import { OwnerAccountGate } from "@/components/profile/owner-account-gate";
 import { FormField } from "@/components/ui/form-field";
 import { cn } from "@/lib/utils";
 import { isV3Config } from "@/lib/avatar/config-v3";
@@ -271,7 +272,9 @@ export default function ProfilePage() {
         )}
       </Section>
 
-      <Section title="Account Management" variant="danger">
+      <OwnerAccountGate />
+
+      <Section title="Danger zone" variant="danger">
         <Button variant="outline" className="text-crimson" onClick={() => setShowDelete(true)}>
           <Trash2 className="h-4 w-4" /> Delete Account
         </Button>

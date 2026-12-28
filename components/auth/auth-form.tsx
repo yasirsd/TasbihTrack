@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { PendingButton } from "@/components/ui/pending-button";
@@ -195,6 +196,14 @@ function SignInForm({ service, toast, router }: FormShared) {
       >
         Sign In
       </PendingButton>
+      <p className="text-center text-sm">
+        <Link
+          href="/recover"
+          className="font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Forgot password?
+        </Link>
+      </p>
     </form>
   );
 }
