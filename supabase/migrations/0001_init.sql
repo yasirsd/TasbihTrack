@@ -111,7 +111,10 @@ create table if not exists public.trackers (
 -- unique — the constraint exists purely to enable the composite FK below.)
 do $$ begin
   alter table public.trackers add constraint trackers_id_user_key unique (id, user_id);
-exception when duplicate_object then null; end $$;
+exception
+  when duplicate_object then null;
+  when duplicate_table then null;
+end $$;
 
 create index if not exists trackers_user_active_idx
   on public.trackers (user_id, status, is_pinned desc, sort_order asc)
@@ -144,7 +147,10 @@ do $$ begin
     foreign key (tracker_id, user_id)
     references public.trackers(id, user_id)
     on delete cascade;
-exception when duplicate_object then null; end $$;
+exception
+  when duplicate_object then null;
+  when duplicate_table then null;
+end $$;
 
 create index if not exists entries_user_date_idx
   on public.progress_entries (user_id, entry_date desc)
@@ -190,7 +196,10 @@ do $$ begin
     foreign key (tracker_id, user_id)
     references public.trackers(id, user_id)
     on delete cascade;
-exception when duplicate_object then null; end $$;
+exception
+  when duplicate_object then null;
+  when duplicate_table then null;
+end $$;
 
 create index if not exists tracker_events_tracker_idx
   on public.tracker_events (tracker_id, occurred_at desc);

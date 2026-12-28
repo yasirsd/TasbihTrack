@@ -39,10 +39,29 @@ export function loadLocalSecrets() {
 export function ensureLocalSecrets() {
   fs.mkdirSync(path.dirname(LOCAL_DB.secretsFile), { recursive: true });
   const existing = loadLocalSecrets();
-  if (existing?.password && existing?.sessionSecret) return existing;
+  if (existing?.password && existing?.sessionSecret) {
+    let changed = false;
+    if (!existing.recoverySecret) {
+      existing.recoverySecret = crypto.randomBytes(48).toString("base64url");
+      changed = true;
+    }
+    if (!existing.mfaSecret) {
+      existing.mfaSecret = crypto.randomBytes(48).toString("base64url");
+      changed = true;
+    }
+    if (changed) {
+      fs.writeFileSync(LOCAL_DB.secretsFile, JSON.stringify(existing, null, 2), {
+        encoding: "utf8",
+        mode: 0o600,
+      });
+    }
+    return existing;
+  }
   const secrets = {
     password: crypto.randomBytes(24).toString("base64url"),
     sessionSecret: crypto.randomBytes(48).toString("base64url"),
+    recoverySecret: crypto.randomBytes(48).toString("base64url"),
+    mfaSecret: crypto.randomBytes(48).toString("base64url"),
     createdAt: new Date().toISOString(),
   };
   fs.writeFileSync(LOCAL_DB.secretsFile, JSON.stringify(secrets, null, 2), {
@@ -68,8 +87,11 @@ export function writeDevelopmentEnv(secrets) {
     "TASBIHTRACK_LOCAL_DB=1",
     `POSTGRES_URL=${url}`,
     `SESSION_SECRET=${secrets.sessionSecret}`,
+    secrets.recoverySecret ? `TASBIHTRACK_RECOVERY_SECRET=${secrets.recoverySecret}` : "",
+    secrets.mfaSecret ? `TASBIHTRACK_MFA_SECRET=${secrets.mfaSecret}` : "",
+    secrets.ownerUserId ? `TASBIHTRACK_APP_OWNER_USER_ID=${secrets.ownerUserId}` : "",
     "",
-  ].join("\n");
+  ].filter((line, index, all) => line !== "" || index === all.length - 1).join("\n");
   fs.writeFileSync(LOCAL_DB.envFile, body, { encoding: "utf8", mode: 0o600 });
 }
 

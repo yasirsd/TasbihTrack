@@ -5,6 +5,12 @@ export const APP_TABLES = Object.freeze([
   "trackers",
   "progress_entries",
   "tracker_events",
+  "account_recovery_requests",
+  "account_recovery_codes",
+  "account_recovery_events",
+  "owner_mfa",
+  "owner_emergency_codes",
+  "recovery_rate_events",
 ]);
 
 /**
@@ -90,7 +96,9 @@ export async function inspectBackupSource(client) {
       (select count(*)::int from login_attempts) as login_attempts,
       (select count(*)::int from trackers) as trackers,
       (select count(*)::int from progress_entries) as entries,
-      (select count(*)::int from tracker_events) as events
+      (select count(*)::int from tracker_events) as events,
+      (select count(*)::int from account_recovery_requests) as recovery_requests,
+      (select count(*)::int from account_recovery_codes) as recovery_codes
   `);
 
   return {
@@ -106,7 +114,7 @@ export function formatIdentityReport(label, info) {
     `${label} database: ${info.database}`,
     `${label} user: ${info.user}`,
     `${label} server: ${info.version}`,
-    `${label} aggregate counts: users=${info.counts.users} sessions=${info.counts.sessions} login_attempts=${info.counts.login_attempts} trackers=${info.counts.trackers} entries=${info.counts.entries} events=${info.counts.events}`,
+    `${label} aggregate counts: users=${info.counts.users} sessions=${info.counts.sessions} login_attempts=${info.counts.login_attempts} trackers=${info.counts.trackers} entries=${info.counts.entries} events=${info.counts.events} recovery_requests=${info.counts.recovery_requests} recovery_codes=${info.counts.recovery_codes}`,
   ].join("\n");
 }
 

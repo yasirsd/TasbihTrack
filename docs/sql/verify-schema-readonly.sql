@@ -386,3 +386,25 @@ select 'progress_entries', count(*) from public.progress_entries
 union all
 select 'tracker_events', count(*) from public.tracker_events
 order by table_name;
+
+-- =====================================================================
+-- 16. Account recovery tables (Phase 4).
+-- Expected after 0006: six server-only tables with RLS enabled.
+-- Absent tables mean 0006 has not been applied. Counts only.
+-- =====================================================================
+select
+  c.relname as table_name,
+  c.relrowsecurity as rls_enabled
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relkind = 'r'
+  and c.relname in (
+    'account_recovery_requests',
+    'account_recovery_codes',
+    'account_recovery_events',
+    'owner_mfa',
+    'owner_emergency_codes',
+    'recovery_rate_events'
+  )
+order by c.relname;

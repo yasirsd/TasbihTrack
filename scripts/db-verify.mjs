@@ -90,6 +90,13 @@ function classify(block, rows, error) {
     }
     case 15:
       return { status: "PASS", detail: "aggregate counts collected privately" };
+    case 16: {
+      if (rows.length === 0) {
+        return { status: "UNKNOWN", detail: "recovery tables absent" };
+      }
+      const ok = rows.length === 6 && rows.every((row) => row.rls_enabled === true);
+      return { status: ok ? "PASS" : "FAIL", detail: `${rows.length} recovery tables` };
+    }
     default:
       return { status: "UNKNOWN", detail: "no classifier" };
   }

@@ -67,8 +67,14 @@ describe("owner production backup guards", () => {
       "218; 1259 16400 TABLE public trackers postgres",
       "219; 1259 16405 TABLE public progress_entries postgres",
       "220; 1259 16410 TABLE public tracker_events postgres",
+      "221; 1259 16415 TABLE public account_recovery_requests postgres",
+      "222; 1259 16420 TABLE public account_recovery_codes postgres",
+      "223; 1259 16425 TABLE public account_recovery_events postgres",
+      "224; 1259 16430 TABLE public owner_mfa postgres",
+      "225; 1259 16435 TABLE public owner_emergency_codes postgres",
+      "226; 1259 16440 TABLE public recovery_rate_events postgres",
     ].join("\n");
-    expect(inspectCustomDumpListing(listing).tables).toHaveLength(6);
+    expect(inspectCustomDumpListing(listing).tables).toHaveLength(12);
   });
 
   it("refuses a dump listing that is missing an application table", () => {

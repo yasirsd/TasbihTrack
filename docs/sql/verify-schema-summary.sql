@@ -399,6 +399,27 @@ migration_history as (
     else 'empty'
   end as state
 ),
+recovery_expected(table_name) as (
+  values
+    ('account_recovery_requests'),
+    ('account_recovery_codes'),
+    ('account_recovery_events'),
+    ('owner_mfa'),
+    ('owner_emergency_codes'),
+    ('recovery_rate_events')
+),
+recovery_presence as (
+  select
+    count(*)::int as expected_count,
+    count(c.oid)::int as present_count,
+    count(*) filter (where c.oid is not null and c.relrowsecurity)::int as rls_count
+  from recovery_expected e
+  left join pg_namespace n on n.nspname = 'public'
+  left join pg_class c
+    on c.relnamespace = n.oid
+   and c.relname = e.table_name
+   and c.relkind = 'r'
+),
 checks as (
   select
     1 as check_id,
@@ -683,6 +704,37 @@ checks as (
       when not (select users_present and columns_present from avatar_prereq) then
         'Restore the users table and profile columns before reviewing avatar data migrations.'
       else 'Review migrations 0003-0005 only after a backup exists. This summary does not apply them.'
+    end
+
+  union all
+  select
+    12,
+    'Account recovery tables',
+    case
+      when (select present_count from recovery_presence) = 0 then 'UNKNOWN'
+      when (select present_count from recovery_presence) = (select expected_count from recovery_presence)
+       and (select rls_count from recovery_presence) = (select expected_count from recovery_presence)
+        then 'PASS'
+      else 'FAIL'
+    end,
+    case
+      when (select present_count from recovery_presence) = 0 then
+        'Recovery tables are absent. Migration 0006 has not been applied.'
+      else
+        format(
+          '%s of %s recovery tables are present; %s have RLS enabled.',
+          (select present_count from recovery_presence),
+          (select expected_count from recovery_presence),
+          (select rls_count from recovery_presence)
+        )
+    end,
+    case
+      when (select present_count from recovery_presence) = 0 then
+        'Apply supabase/migrations/0006_account_recovery.sql only after a verified backup and owner authorization.'
+      when (select present_count from recovery_presence) = (select expected_count from recovery_presence)
+       and (select rls_count from recovery_presence) = (select expected_count from recovery_presence)
+        then 'None.'
+      else 'Restore the missing recovery tables and keep RLS enabled with no Data API policies.'
     end
 )
 select

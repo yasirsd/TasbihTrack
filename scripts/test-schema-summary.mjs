@@ -117,7 +117,7 @@ async function main() {
     await healthy.end();
   }
   printRows("isolated tasbihtrack_dev", healthyRows);
-  assert(healthyRows.length === 11, "Healthy run must return 11 checks.");
+  assert(healthyRows.length === 12, "Healthy run must return 12 checks.");
   assert(statusOf(healthyRows, 1) === "PASS", "Healthy tables should PASS.");
   assert(statusOf(healthyRows, 3) === "PASS", "Healthy constraints should PASS.");
   assert(statusOf(healthyRows, 4) === "PASS", "Healthy indexes should PASS.");
@@ -133,11 +133,12 @@ async function main() {
     async () => undefined,
     async (rows) => {
       printRows("empty fixture database", rows);
-      assert(rows.length === 11, "Empty database must still return every check.");
+      assert(rows.length === 12, "Empty database must still return every check.");
       for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]) {
         assert(statusOf(rows, id) !== "PASS", `Check ${id} must not PASS on an empty database.`);
       }
       assert(statusOf(rows, 10) === "UNKNOWN", "Empty database history check should be UNKNOWN.");
+      assert(statusOf(rows, 12) === "UNKNOWN", "Empty database recovery check should be UNKNOWN.");
     },
   );
 
@@ -235,7 +236,7 @@ async function main() {
     },
     async (rows) => {
       printRows("missing avatar_config column", rows);
-      assert(rows.length === 11, "Missing column must not abort the summary.");
+      assert(rows.length === 12, "Missing column must not abort the summary.");
       assert(statusOf(rows, 2) === "FAIL", "Missing column must FAIL the column check.");
       assert(statusOf(rows, 11) === "FAIL", "Missing avatar_config must FAIL the leftover check.");
       assert(statusOf(rows, 1) === "PASS", "Table check should still PASS.");
