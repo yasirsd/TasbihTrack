@@ -11,7 +11,7 @@ export const usernameSchema = z
 export const passwordSchema = z
   .string()
   .min(6, "Password needs at least 6 characters.")
-  .max(128, "Password is too long.");
+  .max(256, "Password is too long.");
 
 export const dateKeySchema = z
   .string()
