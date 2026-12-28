@@ -412,7 +412,14 @@ recovery_presence as (
   select
     count(*)::int as expected_count,
     count(c.oid)::int as present_count,
-    count(*) filter (where c.oid is not null and c.relrowsecurity)::int as rls_count
+    count(*) filter (where c.oid is not null and c.relrowsecurity)::int as rls_count,
+    (
+      select count(*)::int
+        from information_schema.columns col
+       where col.table_schema = 'public'
+         and col.table_name = 'owner_mfa'
+         and col.column_name in ('replacement_secret_ciphertext', 'replacement_started_at')
+    ) as replacement_columns
   from recovery_expected e
   left join pg_namespace n on n.nspname = 'public'
   left join pg_class c
@@ -714,6 +721,7 @@ checks as (
       when (select present_count from recovery_presence) = 0 then 'UNKNOWN'
       when (select present_count from recovery_presence) = (select expected_count from recovery_presence)
        and (select rls_count from recovery_presence) = (select expected_count from recovery_presence)
+       and (select replacement_columns from recovery_presence) = 2
         then 'PASS'
       else 'FAIL'
     end,
@@ -722,19 +730,21 @@ checks as (
         'Recovery tables are absent. Migration 0006 has not been applied.'
       else
         format(
-          '%s of %s recovery tables are present; %s have RLS enabled.',
+          '%s of %s recovery tables are present; %s have RLS enabled; %s of 2 replacement columns are present.',
           (select present_count from recovery_presence),
           (select expected_count from recovery_presence),
-          (select rls_count from recovery_presence)
+          (select rls_count from recovery_presence),
+          (select replacement_columns from recovery_presence)
         )
     end,
     case
       when (select present_count from recovery_presence) = 0 then
-        'Apply supabase/migrations/0006_account_recovery.sql only after a verified backup and owner authorization.'
+        'Apply supabase/migrations/0006_account_recovery.sql and 0007_owner_mfa_replacement.sql only after a verified backup and owner authorization.'
       when (select present_count from recovery_presence) = (select expected_count from recovery_presence)
        and (select rls_count from recovery_presence) = (select expected_count from recovery_presence)
+       and (select replacement_columns from recovery_presence) = 2
         then 'None.'
-      else 'Restore the missing recovery tables and keep RLS enabled with no Data API policies.'
+      else 'Restore the missing recovery tables, apply 0007 if needed, and keep RLS enabled with no Data API policies.'
     end
 )
 select

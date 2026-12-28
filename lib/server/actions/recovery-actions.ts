@@ -7,7 +7,10 @@ import { getRecoveryDb, readRecoverySecrets } from "@/lib/server/recovery-db";
 import { isConfiguredOwner } from "@/lib/recovery/owner";
 import {
   beginOwnerMfaEnrollment,
+  beginOwnerMfaReplacement,
+  cancelOwnerMfaReplacement,
   confirmOwnerMfaEnrollment,
+  confirmOwnerMfaReplacement,
   dismissRecoveryRequest,
   issueRecoveryCode,
   loadOwnerDashboard,
@@ -21,6 +24,7 @@ import { sanitizeAvatarConfig } from "@/lib/avatar/config";
 import {
   ownerIssueSchema,
   ownerMfaConfirmSchema,
+  ownerMfaReplaceBeginSchema,
   ownerPasswordSchema,
   ownerRequestIdSchema,
   recoveryRedeemSchema,
@@ -141,6 +145,54 @@ export async function ownerConfirmMfaAction(raw: unknown) {
       ownerUserId: user.id,
       password: parsed.data.password,
       totp: parsed.data.totp,
+      secrets: readRecoverySecrets(),
+    });
+  } catch {
+    return { ok: false as const, message: "Not authorized." };
+  }
+}
+
+export async function ownerBeginMfaReplacementAction(raw: unknown) {
+  const parsed = ownerMfaReplaceBeginSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false as const, message: "Enter your password and an unused emergency code." };
+  }
+  try {
+    const user = await requireUser();
+    return await beginOwnerMfaReplacement(getRecoveryDb(), {
+      ownerUserId: user.id,
+      password: parsed.data.password,
+      emergencyCode: parsed.data.emergencyCode ?? "",
+      secrets: readRecoverySecrets(),
+    });
+  } catch {
+    return { ok: false as const, message: "Not authorized." };
+  }
+}
+
+export async function ownerConfirmMfaReplacementAction(raw: unknown) {
+  const parsed = ownerMfaConfirmSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false as const, message: parsed.error.issues[0]?.message ?? "Check the form." };
+  }
+  try {
+    const user = await requireUser();
+    return await confirmOwnerMfaReplacement(getRecoveryDb(), {
+      ownerUserId: user.id,
+      password: parsed.data.password,
+      totp: parsed.data.totp,
+      secrets: readRecoverySecrets(),
+    });
+  } catch {
+    return { ok: false as const, message: "Not authorized." };
+  }
+}
+
+export async function ownerCancelMfaReplacementAction() {
+  try {
+    const user = await requireUser();
+    return await cancelOwnerMfaReplacement(getRecoveryDb(), {
+      ownerUserId: user.id,
       secrets: readRecoverySecrets(),
     });
   } catch {

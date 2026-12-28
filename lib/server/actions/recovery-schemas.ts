@@ -39,3 +39,8 @@ export const ownerMfaConfirmSchema = z.object({
   password: passwordSchema,
   totp: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit authenticator code."),
 });
+
+export const ownerMfaReplaceBeginSchema = z.object({
+  password: passwordSchema,
+  emergencyCode: z.string().trim().max(32).optional(),
+});

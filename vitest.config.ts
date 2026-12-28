@@ -16,6 +16,7 @@ export default defineConfig({
       ["lib/**/*.test.{ts,mts}", "node"],
     ],
     environment: "node",
+    fileParallelism: false,
     include: [
       "lib/**/*.test.ts",
       "lib/**/*.test.mts",

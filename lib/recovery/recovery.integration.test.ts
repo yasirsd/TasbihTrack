@@ -121,6 +121,20 @@ describe("account recovery integration", () => {
       );
       await client.query(sql);
     }
+    const replacement = await client.query(
+      `select 1
+         from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'owner_mfa'
+          and column_name = 'replacement_secret_ciphertext'`,
+    );
+    if (!replacement.rowCount) {
+      const sql = fs.readFileSync(
+        path.join(process.cwd(), "supabase/migrations/0007_owner_mfa_replacement.sql"),
+        "utf8",
+      );
+      await client.query(sql);
+    }
     db = wrap(client);
     await client.query(`delete from recovery_rate_events`);
     ownerId = await insertUser(client, ownerName, ownerPassword);
@@ -508,5 +522,31 @@ describe("offline queue preservation contract", () => {
     );
     expect(reset).not.toMatch(/clearQueueForUser/);
     expect(actions).not.toMatch(/clearQueueForUser/);
+    expect(reset).not.toMatch(/localStorage|sessionStorage/);
+    expect(actions).not.toMatch(/localStorage|sessionStorage/);
+  });
+
+  it("keeps pending writes bound to the signed-in user", () => {
+    const cache = fs.readFileSync(path.join(process.cwd(), "lib/cache/local-cache.ts"), "utf8");
+    const data = fs.readFileSync(
+      path.join(process.cwd(), "components/data/data-context.tsx"),
+      "utf8",
+    );
+    expect(cache).toMatch(/getAllFromIndex\("write_queue", "by_user", userId\)/);
+    expect(data).not.toMatch(/clearQueueForUser/);
+  });
+
+  it("keeps recovery pages uncached and recovery UI free of browser secret storage", () => {
+    const config = fs.readFileSync(path.join(process.cwd(), "next.config.mjs"), "utf8");
+    const ui = [
+      "components/recovery/recover-form.tsx",
+      "components/recovery/reset-form.tsx",
+      "components/profile/owner-account-management.tsx",
+    ]
+      .map((file) => fs.readFileSync(path.join(process.cwd(), file), "utf8"))
+      .join("\n");
+    expect(config).toMatch(/source: "\/recover"[\s\S]*Cache-Control[\s\S]*no-store/);
+    expect(config).toMatch(/source: "\/recover\/:path\*"[\s\S]*Cache-Control[\s\S]*no-store/);
+    expect(ui).not.toMatch(/localStorage|sessionStorage/);
   });
 });

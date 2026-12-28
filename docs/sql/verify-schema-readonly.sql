@@ -388,13 +388,30 @@ select 'tracker_events', count(*) from public.tracker_events
 order by table_name;
 
 -- =====================================================================
--- 16. Account recovery tables (Phase 4).
+-- 16. Account recovery tables (Phase 4 / 4A).
 -- Expected after 0006: six server-only tables with RLS enabled.
+-- Expected after 0007: owner_mfa replacement columns.
 -- Absent tables mean 0006 has not been applied. Counts only.
 -- =====================================================================
 select
   c.relname as table_name,
-  c.relrowsecurity as rls_enabled
+  c.relrowsecurity as rls_enabled,
+  case
+    when c.relname <> 'owner_mfa' then true
+    else exists (
+      select 1
+        from information_schema.columns col
+       where col.table_schema = 'public'
+         and col.table_name = 'owner_mfa'
+         and col.column_name = 'replacement_secret_ciphertext'
+    ) and exists (
+      select 1
+        from information_schema.columns col
+       where col.table_schema = 'public'
+         and col.table_name = 'owner_mfa'
+         and col.column_name = 'replacement_started_at'
+    )
+  end as replacement_ready
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'

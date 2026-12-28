@@ -73,6 +73,7 @@ export type OwnerDashboardRequest = {
 export type OwnerDashboard = {
   pendingCount: number;
   mfaEnrolled: boolean;
+  replacementPending: boolean;
   requests: OwnerDashboardRequest[];
   activity: Array<{
     id: string;
@@ -316,8 +317,12 @@ export async function loadOwnerDashboard(
   if (!isConfiguredOwner(ownerUserId, secrets.ownerUserId ?? undefined)) return null;
   return db.transaction(async (tx) => {
     await expireStale(tx);
-    const mfa = await tx.query<{ pending: boolean }>(
-      `select pending from owner_mfa where user_id = $1 limit 1`,
+    const mfa = await tx.query<{
+      pending: boolean;
+      replacement_secret_ciphertext: string | null;
+    }>(
+      `select pending, replacement_secret_ciphertext
+         from owner_mfa where user_id = $1 limit 1`,
       [ownerUserId],
     );
     const requests = await tx.query<{
@@ -354,7 +359,7 @@ export async function loadOwnerDashboard(
          from account_recovery_events e
          left join users u on u.id = e.user_id
         order by e.occurred_at desc
-        limit 20`,
+        limit 40`,
     );
     const pendingCount = requests.rows.filter(
       (row) => row.status === "pending" || row.status === "code_issued",
@@ -362,6 +367,7 @@ export async function loadOwnerDashboard(
     return {
       pendingCount,
       mfaEnrolled: Boolean(mfa.rows[0] && !mfa.rows[0].pending),
+      replacementPending: Boolean(mfa.rows[0]?.replacement_secret_ciphertext),
       requests: requests.rows.map((row) => ({
         id: row.id,
         username: row.username,
@@ -814,6 +820,214 @@ export async function redeemRecoveryCode(
       requestId: open.id,
     });
     return { ok: true, message: "Password updated. Sign in with your new password." };
+  });
+}
+
+async function issueEmergencyCodes(
+  tx: RecoveryClient,
+  ownerUserId: string,
+  recoverySecret: string,
+): Promise<string[]> {
+  await tx.query(`delete from owner_emergency_codes where user_id = $1`, [ownerUserId]);
+  const codes: string[] = [];
+  for (let i = 0; i < EMERGENCY_CODE_COUNT; i += 1) {
+    const code = generateEmergencyCode();
+    codes.push(code);
+    await tx.query(`insert into owner_emergency_codes (user_id, code_digest) values ($1, $2)`, [
+      ownerUserId,
+      digestEmergencyCode(code, recoverySecret, ownerUserId),
+    ]);
+  }
+  return codes;
+}
+
+export async function beginOwnerMfaReplacement(
+  db: RecoveryDb,
+  input: {
+    ownerUserId: string;
+    password: string;
+    emergencyCode?: string;
+    secrets: RecoverySecrets;
+  },
+): Promise<{ ok: true; secret: string; uri: string } | { ok: false; message: string }> {
+  if (!isConfiguredOwner(input.ownerUserId, input.secrets.ownerUserId ?? undefined)) {
+    return { ok: false, message: "Not authorized." };
+  }
+  if (!secretsReady(input.secrets)) {
+    return { ok: false, message: "Not authorized." };
+  }
+  return db.transaction(async (tx) => {
+    const ownerHash = digestSubject(input.ownerUserId, input.secrets.recoverySecret, "owner_reauth");
+    const failures = await countRate(tx, "owner_reauth", ownerHash, OWNER_REAUTH_WINDOW_MS, true);
+    if (failures >= OWNER_REAUTH_LIMIT) {
+      return { ok: false, message: GENERIC_RATE_LIMIT_ERROR };
+    }
+
+    const user = await tx.query<{ password_hash: string; username: string }>(
+      `select password_hash, username from users where id = $1 limit 1 for update`,
+      [input.ownerUserId],
+    );
+    const row = user.rows[0];
+    if (!row || !(await verifyRecoveryPassword(input.password, row.password_hash))) {
+      await recordRate(tx, "owner_reauth", ownerHash, false);
+      return { ok: false, message: "Owner authentication failed." };
+    }
+
+    const mfa = await tx.query<{
+      pending: boolean;
+      replacement_secret_ciphertext: string | null;
+    }>(
+      `select pending, replacement_secret_ciphertext
+         from owner_mfa where user_id = $1 limit 1 for update`,
+      [input.ownerUserId],
+    );
+    if (!mfa.rows[0] || mfa.rows[0].pending) {
+      return { ok: false, message: "Enroll and confirm an authenticator before replacing it." };
+    }
+
+    if (mfa.rows[0].replacement_secret_ciphertext) {
+      const secret = decryptMfaSecret(
+        mfa.rows[0].replacement_secret_ciphertext,
+        input.secrets.mfaSecret,
+      );
+      await recordRate(tx, "owner_reauth", ownerHash, true);
+      return { ok: true, secret, uri: totpAuthUri(secret, row.username) };
+    }
+
+    const emergency = normalizeEmergencyCode(input.emergencyCode ?? "");
+    if (!emergency) {
+      await recordRate(tx, "owner_reauth", ownerHash, false);
+      return { ok: false, message: "Owner authentication failed." };
+    }
+    const digest = digestEmergencyCode(emergency, input.secrets.recoverySecret, input.ownerUserId);
+    const consumed = await tx.query<{ id: string }>(
+      `update owner_emergency_codes
+          set consumed_at = now()
+        where user_id = $1
+          and code_digest = $2
+          and consumed_at is null
+        returning id`,
+      [input.ownerUserId, digest],
+    );
+    if (!consumed.rows[0]) {
+      await recordRate(tx, "owner_reauth", ownerHash, false);
+      return { ok: false, message: "Owner authentication failed." };
+    }
+
+    const secret = generateTotpSecret();
+    const ciphertext = encryptMfaSecret(secret, input.secrets.mfaSecret);
+    await tx.query(
+      `update owner_mfa
+          set replacement_secret_ciphertext = $2,
+              replacement_started_at = now()
+        where user_id = $1`,
+      [input.ownerUserId, ciphertext],
+    );
+    await audit(tx, "emergency_code_used", {
+      userId: input.ownerUserId,
+      actorUserId: input.ownerUserId,
+    });
+    await audit(tx, "owner_mfa_replacement_started", {
+      userId: input.ownerUserId,
+      actorUserId: input.ownerUserId,
+    });
+    await recordRate(tx, "owner_reauth", ownerHash, true);
+    return { ok: true, secret, uri: totpAuthUri(secret, row.username) };
+  });
+}
+
+export async function confirmOwnerMfaReplacement(
+  db: RecoveryDb,
+  input: {
+    ownerUserId: string;
+    password: string;
+    totp: string;
+    secrets: RecoverySecrets;
+  },
+): Promise<{ ok: true; emergencyCodes: string[] } | { ok: false; message: string }> {
+  if (!isConfiguredOwner(input.ownerUserId, input.secrets.ownerUserId ?? undefined)) {
+    return { ok: false, message: "Not authorized." };
+  }
+  if (!secretsReady(input.secrets)) {
+    return { ok: false, message: "Not authorized." };
+  }
+  return db.transaction(async (tx) => {
+    const ownerHash = digestSubject(input.ownerUserId, input.secrets.recoverySecret, "owner_reauth");
+    const failures = await countRate(tx, "owner_reauth", ownerHash, OWNER_REAUTH_WINDOW_MS, true);
+    if (failures >= OWNER_REAUTH_LIMIT) {
+      return { ok: false, message: GENERIC_RATE_LIMIT_ERROR };
+    }
+    const user = await tx.query<{ password_hash: string }>(
+      `select password_hash from users where id = $1 limit 1 for update`,
+      [input.ownerUserId],
+    );
+    if (
+      !user.rows[0] ||
+      !(await verifyRecoveryPassword(input.password, user.rows[0].password_hash))
+    ) {
+      await recordRate(tx, "owner_reauth", ownerHash, false);
+      return { ok: false, message: "Owner authentication failed." };
+    }
+    const mfa = await tx.query<{
+      pending: boolean;
+      replacement_secret_ciphertext: string | null;
+    }>(
+      `select pending, replacement_secret_ciphertext
+         from owner_mfa where user_id = $1 limit 1 for update`,
+      [input.ownerUserId],
+    );
+    const row = mfa.rows[0];
+    if (!row || row.pending || !row.replacement_secret_ciphertext) {
+      return { ok: false, message: "Start authenticator replacement first." };
+    }
+    const secret = decryptMfaSecret(row.replacement_secret_ciphertext, input.secrets.mfaSecret);
+    const verified = verifyTotpCode(secret, input.totp, null);
+    if (!verified.ok) {
+      await recordRate(tx, "owner_reauth", ownerHash, false);
+      return { ok: false, message: "Authenticator code was not accepted." };
+    }
+    await tx.query(
+      `update owner_mfa
+          set secret_ciphertext = replacement_secret_ciphertext,
+              replacement_secret_ciphertext = null,
+              replacement_started_at = null,
+              pending = false,
+              activated_at = now(),
+              last_totp_step = $2
+        where user_id = $1`,
+      [input.ownerUserId, verified.step],
+    );
+    const codes = await issueEmergencyCodes(tx, input.ownerUserId, input.secrets.recoverySecret);
+    await audit(tx, "owner_mfa_replaced", {
+      userId: input.ownerUserId,
+      actorUserId: input.ownerUserId,
+    });
+    await audit(tx, "emergency_codes_issued", {
+      userId: input.ownerUserId,
+      actorUserId: input.ownerUserId,
+      detail: { count: EMERGENCY_CODE_COUNT },
+    });
+    await recordRate(tx, "owner_reauth", ownerHash, true);
+    return { ok: true, emergencyCodes: codes };
+  });
+}
+
+export async function cancelOwnerMfaReplacement(
+  db: RecoveryDb,
+  input: { ownerUserId: string; secrets: RecoverySecrets },
+): Promise<{ ok: boolean; message: string }> {
+  if (!isConfiguredOwner(input.ownerUserId, input.secrets.ownerUserId ?? undefined)) {
+    return { ok: false, message: "Not authorized." };
+  }
+  return db.transaction(async (tx) => {
+    await tx.query(
+      `update owner_mfa
+          set replacement_secret_ciphertext = null,
+              replacement_started_at = null
+        where user_id = $1`,
+      [input.ownerUserId],
+    );
+    return { ok: true, message: "Authenticator replacement cancelled." };
   });
 }
 

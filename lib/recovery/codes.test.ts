@@ -62,4 +62,12 @@ describe("owner authenticator", () => {
     if (!first.ok) return;
     expect(verifyTotpCode(secret, token, first.step, now).ok).toBe(false);
   });
+
+  it("rejects an incorrect or expired authenticator code", () => {
+    const secret = generateTotpSecret();
+    const now = Date.now();
+    expect(verifyTotpCode(secret, "000000", null, now).ok).toBe(false);
+    const expired = generateTotpCode(secret, now - 90_000);
+    expect(verifyTotpCode(secret, expired, null, now).ok).toBe(false);
+  });
 });
