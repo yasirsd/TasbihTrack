@@ -1,7 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { Copy, RefreshCw, Share2 } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock3,
+  Copy,
+  KeyRound,
+  RefreshCw,
+  Share2,
+  Shield,
+  ShieldAlert,
+  UserRound,
+} from "lucide-react";
 import { UserAvatar } from "@/components/avatar/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +19,10 @@ import { FormField } from "@/components/ui/form-field";
 import { PendingButton } from "@/components/ui/pending-button";
 import {
   ownerBeginMfaAction,
+  ownerBeginMfaReplacementAction,
+  ownerCancelMfaReplacementAction,
   ownerConfirmMfaAction,
+  ownerConfirmMfaReplacementAction,
   ownerDashboardAction,
   ownerDismissRequestAction,
   ownerIssueCodeAction,
@@ -22,10 +35,13 @@ type Dashboard = Extract<
   { ok: true }
 >["dashboard"];
 
+type RequestRow = Dashboard["requests"][number];
+
 export function OwnerAccountManagement() {
   const [dashboard, setDashboard] = React.useState<Dashboard | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [showAllActivity, setShowAllActivity] = React.useState(false);
   const [issued, setIssued] = React.useState<{
     code: string;
     expiresAt: string;
@@ -76,13 +92,22 @@ export function OwnerAccountManagement() {
     );
   }
 
+  const pending = dashboard?.requests.filter(
+    (row) => row.status === "pending" || row.status === "code_issued",
+  ) ?? [];
+  const completed = dashboard?.requests.filter(
+    (row) => row.status !== "pending" && row.status !== "code_issued",
+  ) ?? [];
+  const activity = dashboard?.activity ?? [];
+  const visibleActivity = showAllActivity ? activity : activity.slice(0, 5);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {dashboard ? `${dashboard.pendingCount} open` : "Owner recovery"}
         </p>
-        <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}>
+        <Button variant="outline" className="h-11" onClick={() => void refresh()} disabled={loading}>
           <RefreshCw className="h-4 w-4" /> Refresh
         </Button>
       </div>
@@ -94,61 +119,132 @@ export function OwnerAccountManagement() {
       {dashboard && !dashboard.mfaEnrolled && (
         <MfaEnrollment onEnrolled={() => void refresh()} />
       )}
-      {dashboard?.requests.length ? (
-        <ul className="space-y-3">
-          {dashboard.requests.map((request) => (
-            <li key={request.id} className="rounded-2xl border border-border/60 p-3">
-              <div className="flex items-center gap-3">
-                <UserAvatar
-                  config={(request.avatarConfig as AvatarConfig | null) ?? null}
-                  size={40}
-                  alt=""
-                />
+      {dashboard?.mfaEnrolled && (
+        <MfaReplacement
+          replacementPending={dashboard.replacementPending}
+          onChanged={() => void refresh()}
+        />
+      )}
+
+      <section className="space-y-3">
+        <h3 className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          Pending requests
+        </h3>
+        {pending.length ? (
+          <ul className="space-y-3">
+            {pending.map((request) => (
+              <RequestCard
+                key={request.id}
+                request={request}
+                mfaEnrolled={Boolean(dashboard?.mfaEnrolled)}
+                onIssued={(payload) => setIssued({ ...payload, requestId: request.id })}
+                onChanged={() => void refresh()}
+              />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            title="No pending requests"
+            detail="New recovery requests will appear here."
+          />
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          Completed requests
+        </h3>
+        {completed.length ? (
+          <ul className="space-y-3">
+            {completed.map((request) => (
+              <RequestCard key={request.id} request={request} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            title="No completed requests"
+            detail="Resolved, dismissed, and expired requests stay here for a short time."
+          />
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          Recent activity
+        </h3>
+        {visibleActivity.length ? (
+          <ul className="space-y-2">
+            {visibleActivity.map((item) => (
+              <li
+                key={item.id}
+                className="flex items-start gap-3 rounded-2xl border border-border/60 px-3 py-2"
+              >
+                <ActivityIcon type={item.eventType} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
-                    {request.firstName || request.username}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    @{request.username} · {labelStatus(request.status)}
-                  </p>
+                  <p className="text-sm">{describeEvent(item.eventType, item.username)}</p>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(request.requestedAt).toLocaleString()}
+                    {formatWhen(item.occurredAt)}
                   </p>
                 </div>
-              </div>
-              {(request.status === "pending" || request.status === "code_issued") && (
-                <RequestActions
-                  requestId={request.id}
-                  status={request.status}
-                  mfaEnrolled={dashboard.mfaEnrolled}
-                  onIssued={(payload) => setIssued({ ...payload, requestId: request.id })}
-                  onChanged={() => void refresh()}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">No recovery requests yet.</p>
-      )}
-      {dashboard?.activity.length ? (
-        <div className="space-y-2">
-          <h3 className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Recent activity
-          </h3>
-          <ul className="space-y-1 text-xs text-muted-foreground">
-            {dashboard.activity.map((item) => (
-              <li key={item.id}>
-                {labelEvent(item.eventType)}
-                {item.username ? ` · @${item.username}` : ""}
-                {" · "}
-                {new Date(item.occurredAt).toLocaleString()}
               </li>
             ))}
           </ul>
-        </div>
-      ) : null}
+        ) : (
+          <EmptyState title="No recent activity" detail="Recovery events will appear here." />
+        )}
+        {activity.length > 5 && (
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={() => setShowAllActivity((value) => !value)}
+          >
+            {showAllActivity ? "Show latest five" : "View all"}
+          </Button>
+        )}
+      </section>
     </div>
+  );
+}
+
+function RequestCard({
+  request,
+  mfaEnrolled = false,
+  onIssued,
+  onChanged,
+}: {
+  request: RequestRow;
+  mfaEnrolled?: boolean;
+  onIssued?: (payload: { code: string; expiresAt: string; username: string }) => void;
+  onChanged?: () => void;
+}) {
+  const open = request.status === "pending" || request.status === "code_issued";
+  return (
+    <li className="rounded-2xl border border-border/60 p-3">
+      <div className="flex items-center gap-3">
+        <UserAvatar
+          config={(request.avatarConfig as AvatarConfig | null) ?? null}
+          size={40}
+          alt=""
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">
+            {request.firstName || request.username}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">@{request.username}</p>
+          <p className="text-xs text-muted-foreground">{formatWhen(request.requestedAt)}</p>
+        </div>
+        <StatusBadge status={request.status} />
+      </div>
+      {open && onIssued && onChanged && (
+        <RequestActions
+          requestId={request.id}
+          status={request.status}
+          mfaEnrolled={mfaEnrolled}
+          onIssued={onIssued}
+          onChanged={onChanged}
+        />
+      )}
+    </li>
   );
 }
 
@@ -349,6 +445,7 @@ function IssuedCodePanel({
       <p
         className="rounded-2xl border border-border/60 bg-muted/40 px-4 py-5 text-center font-mono text-3xl tracking-[0.3em]"
         aria-live="polite"
+        data-recovery-code="masked-in-review"
       >
         {issued.code}
       </p>
@@ -415,28 +512,10 @@ function MfaEnrollment({ onEnrolled }: { onEnrolled: () => void }) {
   }
 
   if (emergency) {
-    return (
-      <div className="space-y-3 rounded-2xl border border-border/60 p-3">
-        <p className="text-sm font-medium">Save these emergency codes now. They are shown only once.</p>
-        <ul className="grid grid-cols-2 gap-2 font-mono text-sm">
-          {emergency.map((code) => (
-            <li key={code} className="rounded-xl bg-muted/40 px-2 py-2 text-center">
-              {code}
-            </li>
-          ))}
-        </ul>
-        <Button
-          variant="crimson"
-          className="w-full"
-          onClick={() => {
-            setEmergency(null);
-            onEnrolled();
-          }}
-        >
-          I saved these codes
-        </Button>
-      </div>
-    );
+    return <EmergencyCodes codes={emergency} onSaved={() => {
+      setEmergency(null);
+      onEnrolled();
+    }} />;
   }
 
   return (
@@ -456,27 +535,14 @@ function MfaEnrollment({ onEnrolled }: { onEnrolled: () => void }) {
           Start enrollment
         </PendingButton>
       ) : (
-        <>
-          <p className="text-xs text-muted-foreground">
-            Add this secret to your authenticator, then enter the 6-digit code to activate it.
-          </p>
-          <p className="break-all rounded-xl bg-muted/40 px-3 py-2 font-mono text-sm">{secret}</p>
-          {uri && (
-            <p className="break-all text-xs text-muted-foreground">{uri}</p>
-          )}
-          <FormField id="mfa-enroll-totp" label="Authenticator code">
-            <Input
-              id="mfa-enroll-totp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={totp}
-              onChange={(e) => setTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            />
-          </FormField>
-          <PendingButton variant="crimson" className="w-full" pending={pending} onClick={() => void confirm()}>
-            Confirm authenticator
-          </PendingButton>
-        </>
+        <AuthenticatorSetup
+          secret={secret}
+          uri={uri}
+          totp={totp}
+          pending={pending}
+          onTotp={setTotp}
+          onConfirm={() => void confirm()}
+        />
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -485,6 +551,248 @@ function MfaEnrollment({ onEnrolled }: { onEnrolled: () => void }) {
       )}
     </div>
   );
+}
+
+function MfaReplacement({
+  replacementPending,
+  onChanged,
+}: {
+  replacementPending: boolean;
+  onChanged: () => void;
+}) {
+  const [open, setOpen] = React.useState(replacementPending);
+  const [password, setPassword] = React.useState("");
+  const [emergencyCode, setEmergencyCode] = React.useState("");
+  const [secret, setSecret] = React.useState<string | null>(null);
+  const [uri, setUri] = React.useState<string | null>(null);
+  const [totp, setTotp] = React.useState("");
+  const [emergency, setEmergency] = React.useState<string[] | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState(false);
+  const resume = replacementPending && !secret;
+
+  async function begin() {
+    setPending(true);
+    setError(null);
+    const result = await ownerBeginMfaReplacementAction({
+      password,
+      emergencyCode: resume ? undefined : emergencyCode,
+    });
+    setPending(false);
+    setEmergencyCode("");
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setSecret(result.secret);
+    setUri(result.uri);
+  }
+
+  async function confirm() {
+    setPending(true);
+    setError(null);
+    const result = await ownerConfirmMfaReplacementAction({ password, totp });
+    setPending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setSecret(null);
+    setUri(null);
+    setEmergency(result.emergencyCodes);
+  }
+
+  async function cancel() {
+    setPending(true);
+    await ownerCancelMfaReplacementAction();
+    setPending(false);
+    setSecret(null);
+    setUri(null);
+    setOpen(false);
+    onChanged();
+  }
+
+  if (emergency) {
+    return (
+      <EmergencyCodes
+        codes={emergency}
+        onSaved={() => {
+          setEmergency(null);
+          setOpen(false);
+          onChanged();
+        }}
+      />
+    );
+  }
+
+  if (!open) {
+    return (
+      <Button variant="outline" className="h-11 w-full" onClick={() => setOpen(true)}>
+        <Shield className="h-4 w-4" /> Replace authenticator
+      </Button>
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-border/60 p-3">
+      <p className="text-sm font-medium">Replace a lost authenticator</p>
+      <p className="text-xs text-muted-foreground">
+        The current authenticator stays active until the new one is confirmed.
+      </p>
+      <FormField id="mfa-replace-password" label="Your password">
+        <Input
+          id="mfa-replace-password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </FormField>
+      {!secret ? (
+        <>
+          {resume ? (
+            <p className="text-xs text-muted-foreground">
+              Replacement is already in progress. Confirm your password to continue setup on this phone.
+            </p>
+          ) : (
+            <FormField id="mfa-replace-emergency" label="Unused emergency code">
+              <Input
+                id="mfa-replace-emergency"
+                autoComplete="one-time-code"
+                value={emergencyCode}
+                onChange={(e) => setEmergencyCode(e.target.value)}
+              />
+            </FormField>
+          )}
+          <PendingButton variant="crimson" className="h-11 w-full" pending={pending} onClick={() => void begin()}>
+            {resume ? "Continue replacement" : "Start replacement"}
+          </PendingButton>
+        </>
+      ) : (
+        <AuthenticatorSetup
+          secret={secret}
+          uri={uri}
+          totp={totp}
+          pending={pending}
+          onTotp={setTotp}
+          onConfirm={() => void confirm()}
+        />
+      )}
+      <Button variant="ghost" className="w-full" disabled={pending} onClick={() => void cancel()}>
+        Cancel replacement
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AuthenticatorSetup({
+  secret,
+  uri,
+  totp,
+  pending,
+  onTotp,
+  onConfirm,
+}: {
+  secret: string;
+  uri: string | null;
+  totp: string;
+  pending: boolean;
+  onTotp: (value: string) => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">
+        Add this account to an authenticator on this phone, then enter the 6-digit code.
+      </p>
+      {uri && (
+        <a
+          href={uri}
+          className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border/70 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Open in authenticator
+        </a>
+      )}
+      <p className="break-all rounded-xl bg-muted/40 px-3 py-2 font-mono text-sm" data-mfa-secret="masked-in-review">
+        {secret}
+      </p>
+      <FormField id="mfa-setup-totp" label="Authenticator code">
+        <Input
+          id="mfa-setup-totp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={totp}
+          onChange={(e) => onTotp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        />
+      </FormField>
+      <PendingButton variant="crimson" className="w-full" pending={pending} onClick={onConfirm}>
+        Confirm authenticator
+      </PendingButton>
+    </>
+  );
+}
+
+function EmergencyCodes({
+  codes,
+  onSaved,
+}: {
+  codes: string[];
+  onSaved: () => void;
+}) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-border/60 p-3">
+      <p className="text-sm font-medium">Save these emergency codes now. They are shown only once.</p>
+      <ul className="grid grid-cols-2 gap-2 font-mono text-sm" data-emergency-codes="masked-in-review">
+        {codes.map((code) => (
+          <li key={code} className="rounded-xl bg-muted/40 px-2 py-2 text-center">
+            {code}
+          </li>
+        ))}
+      </ul>
+      <Button variant="crimson" className="w-full" onClick={onSaved}>
+        I saved these codes
+      </Button>
+    </div>
+  );
+}
+
+function EmptyState({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border/70 px-4 py-5 text-center">
+      <p className="text-sm font-medium">{title}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
+      {labelStatus(status)}
+    </span>
+  );
+}
+
+function ActivityIcon({ type }: { type: string }) {
+  const className = "mt-0.5 h-4 w-4 shrink-0 text-muted-foreground";
+  if (type === "redeem_succeeded" || type === "owner_mfa_confirmed" || type === "owner_mfa_replaced") {
+    return <CheckCircle2 className={className} aria-hidden />;
+  }
+  if (type === "code_issued" || type === "emergency_codes_issued") {
+    return <KeyRound className={className} aria-hidden />;
+  }
+  if (type === "redeem_failed" || type === "code_expired") {
+    return <ShieldAlert className={className} aria-hidden />;
+  }
+  if (type === "request_created") {
+    return <UserRound className={className} aria-hidden />;
+  }
+  return <Clock3 className={className} aria-hidden />;
 }
 
 function labelStatus(status: string) {
@@ -496,6 +804,43 @@ function labelStatus(status: string) {
   return status;
 }
 
-function labelEvent(type: string) {
-  return type.replace(/_/g, " ");
+function describeEvent(type: string, username: string | null) {
+  const who = username ? `@${username}` : "a member";
+  switch (type) {
+    case "request_created":
+      return `${who} asked for password recovery`;
+    case "request_dismissed":
+      return `Recovery request for ${who} was dismissed`;
+    case "code_issued":
+      return `A recovery code was issued for ${who}`;
+    case "code_revoked":
+      return `A recovery code for ${who} was revoked`;
+    case "code_expired":
+      return `A recovery code for ${who} expired`;
+    case "redeem_failed":
+      return `A recovery attempt for ${who} did not succeed`;
+    case "redeem_succeeded":
+      return `${who} reset their password`;
+    case "owner_mfa_enrolled":
+      return "Authenticator enrollment started";
+    case "owner_mfa_confirmed":
+      return "Authenticator enrollment confirmed";
+    case "emergency_codes_issued":
+      return "New emergency codes were issued";
+    case "emergency_code_used":
+      return "An emergency code was used";
+    case "owner_mfa_replacement_started":
+      return "Authenticator replacement started";
+    case "owner_mfa_replaced":
+      return "Authenticator was replaced";
+    default:
+      return "Recovery activity";
+  }
+}
+
+function formatWhen(value: string) {
+  return new Date(value).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 }

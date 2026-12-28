@@ -13,6 +13,11 @@ export function RecoverForm() {
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [done, setDone] = React.useState<string | null>(null);
+  const doneRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (done) doneRef.current?.focus();
+  }, [done]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,8 +45,10 @@ export function RecoverForm() {
     return (
       <div className="space-y-4">
         <div
+          ref={doneRef}
+          tabIndex={-1}
           role="status"
-          className="rounded-2xl border border-border/60 bg-muted/40 px-3 py-3 text-sm"
+          className="rounded-2xl border border-border/60 bg-muted/40 px-3 py-3 text-sm outline-none"
         >
           {done}
         </div>

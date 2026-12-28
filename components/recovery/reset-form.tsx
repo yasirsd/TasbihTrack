@@ -2,13 +2,17 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { PendingButton } from "@/components/ui/pending-button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { redeemRecoveryAction } from "@/lib/server/actions/recovery-actions";
 
-export function ResetForm() {
+export function ResetForm({
+  onSuccess,
+}: {
+  onSuccess?: () => void;
+}) {
   const router = useRouter();
   const [username, setUsername] = React.useState("");
   const [code, setCode] = React.useState("");
@@ -18,7 +22,12 @@ export function ResetForm() {
   const [showConfirm, setShowConfirm] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [done, setDone] = React.useState<string | null>(null);
+  const [done, setDone] = React.useState(false);
+  const successRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (done) successRef.current?.focus();
+  }, [done]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,7 +52,8 @@ export function ResetForm() {
         setError(result.message);
         return;
       }
-      setDone(result.message);
+      setDone(true);
+      onSuccess?.();
     } catch {
       setError("Recovery failed. Check the details or contact the owner.");
     } finally {
@@ -55,10 +65,16 @@ export function ResetForm() {
     return (
       <div className="space-y-4">
         <div
+          ref={successRef}
+          tabIndex={-1}
           role="status"
-          className="rounded-2xl border border-border/60 bg-muted/40 px-3 py-3 text-sm"
+          className="rounded-2xl border border-border/60 bg-muted/40 px-4 py-5 text-center outline-none"
         >
-          {done}
+          <CheckCircle2 className="mx-auto h-8 w-8 text-[hsl(var(--brand-1))]" aria-hidden />
+          <p className="mt-3 text-base font-semibold">Password updated</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sign in with your new password.
+          </p>
         </div>
         <PendingButton
           type="button"
@@ -67,7 +83,7 @@ export function ResetForm() {
           className="w-full"
           onClick={() => router.replace("/")}
         >
-          Back to Sign In
+          Sign In
         </PendingButton>
       </div>
     );

@@ -5,10 +5,12 @@ export function RecoveryShell({
   title,
   subtitle,
   children,
+  hideBack = false,
 }: {
   title: string;
   subtitle: string;
   children: React.ReactNode;
+  hideBack?: boolean;
 }) {
   return (
     <main
@@ -24,14 +26,16 @@ export function RecoveryShell({
         <section className="clay-raised rounded-3xl border border-border/60 bg-card/95 p-5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.15)] sm:p-6">
           {children}
         </section>
-        <p className="text-center text-sm">
-          <Link
-            href="/"
-            className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Back to Sign In
-          </Link>
-        </p>
+        {hideBack ? null : (
+          <p className="text-center text-sm">
+            <Link
+              href="/"
+              className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Back to Sign In
+            </Link>
+          </p>
+        )}
       </div>
     </main>
   );

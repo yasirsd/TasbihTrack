@@ -72,7 +72,7 @@ export function AuthForm({
         className="clay-raised rounded-3xl border border-border/60 bg-card/95 p-5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.15)] sm:p-6"
         aria-label={mode === "signIn" ? "Sign in form" : "Create account form"}
       >
-        <div className="mb-5 text-center">
+        <div className="mb-4 text-center sm:mb-5">
           {mode === "signIn" ? (
             <>
               <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
