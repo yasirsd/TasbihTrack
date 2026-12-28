@@ -2,195 +2,155 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>1011 Tracker · Phase 4 account recovery</title>
+<title>1011 Tracker · Phase 4A account recovery review</title>
 <style>
 *{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;background:#f7f5f1;color:#24262b;margin:0}main{width:min(1120px,93%);margin:32px auto 100px}header{padding:clamp(22px,5vw,65px);background:#36202a;color:white;border-radius:26px;border-top:7px solid #c72447}header b{color:#ffc497;font-size:12px;letter-spacing:.16em}h1{font-size:clamp(32px,6vw,70px);line-height:1.05;letter-spacing:-.045em;margin:24px 0 0}header+p{color:#73535b;font-size:14px}h2{margin:46px 0 16px;letter-spacing:-.025em;font-size:clamp(21px,3vw,29px);line-height:1.2}span.num{font:600 14px monospace;margin-right:14px;color:#ad1d3b}p,ol,ul{max-width:86ch;overflow-wrap:anywhere}li{margin:8px auto}h2:first-of-type+p{background:#fff3de;border-left:4px solid #cc7a17;padding:20px;font-weight:600;border-radius:4px 16px 16px 4px}.grid{overflow:auto;border-radius:14px;border:1px solid #e3dcd7;background:white;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 12px;vertical-align:top}th{background:#572739;color:white}td:first-child{font-weight:650;color:#7d1b3b;min-width:108px}tr:nth-child(odd){background:#fbf7f4}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:20px 0}.shots figure{margin:0;background:white;border:1px solid #e3dcd7;border-radius:16px;padding:10px}.shots img{width:100%;height:auto;border-radius:10px;display:block}.shots figcaption{font-size:13px;color:#73535b;margin-top:8px}@media print{body{background:white}main{width:100%;margin:0}.grid{overflow:visible}td,th{padding:4px;font-size:9px}*{print-color-adjust:exact}}
 </style>
 <main>
-<header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 4<br>Account recovery</h1></header>
-<p>28 December 2026 · Local implementation · Synthetic accounts only</p>
-
+<header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 4A<br>Account recovery review</h1></header>
+<p>28 December 2026 · Local refinement and release-readiness review · Synthetic accounts only</p>
 <h2><span class="num">01</span>Decision</h2>
-<p>NO-GO for production. The owner-assisted recovery flow is implemented and verified locally. Production still needs owner review of this report and the mobile screenshots, a verified production backup, an authorized production migration, owner UUID provisioning, and a later release authorization. This session did not access production, apply a production migration, provision a real owner, push, or deploy.</p>
-<p>The public flow never reveals whether a username exists. The owner can issue a one-time 8-digit code from a phone after password reauthentication, authenticator verification, and an independent identity check. A successful reset keeps the same user UUID, trackers, progress, preferences, avatars and journey events, then returns the person to sign-in.</p>
-
+<p><strong>NO-GO for production.</strong> Phase 4A is complete locally and ready for owner review. Every result below was verified on the isolated local database and a local production build. Production migration, real owner provisioning, Vercel environment changes, Git push and deployment remain unauthorized.</p>
+<p>Option B remains the accepted architecture. This phase adds owner authenticator replacement, expands recovery security checks, refines Account Management and the public recovery screens, and confirms backup compatibility before and after the recovery schema.</p>
 <h2><span class="num">02</span>Recovery and Git reconciliation</h2>
-<p>Checkout C:/Users/KIRAN/Documents/GitHub/TasbihTrack on main, tracking origin/main at github.com/yasirsd/TasbihTrack. Starting HEAD, origin/main and git ls-remote were abf9e4c6abc906b64a3c33ae216a6b3a6699005f. One worktree. No stash. Inherited tsconfig.tsbuildinfo and nine scripts/_phase3-* probes were preserved and not staged. The isolated cluster remained on 127.0.0.1:55432. The development dataset was not reseeded. Local synthetic recovery accounts recowner and recuser were added for browser validation. Their credentials stayed in gitignored .local storage.</p>
-
-<h2><span class="num">03</span>Implemented architecture</h2>
-<p>Custom username/password authentication, bcrypt cost 12, HttpOnly tt_sid cookies and database sessions remain. Recovery is additive.</p>
-<div class="grid"><table>
-<tr><th>Area</th><th>Implementation</th></tr>
-<tr><td>Public request</td><td>/recover with username, generic confirmation, and a later code-entry path</td></tr>
-<tr><td>Reset</td><td>/recover/reset with username, 8-digit code, new password and confirmation</td></tr>
+<p>Checkout: <code>C:/Users/KIRAN/Documents/GitHub/TasbihTrack</code> on <code>main</code>, tracking <code>origin/main</code> at <code>https://github.com/yasirsd/TasbihTrack.git</code>. Phase 4A started at <code>57a351e</code>. <code>origin/main</code> and <code>git ls-remote</code> remain <code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code>. One worktree. No stash. Inherited <code>tsconfig.tsbuildinfo</code> and scratch probes were preserved and not staged.</p>
+<p>The isolated cluster remained on <code>127.0.0.1:55432</code>. The development dataset was not reseeded.</p>
+<h2><span class="num">03</span>Architecture</h2>
+<p>Custom username/password authentication, bcrypt cost 12, HttpOnly <code>tt_sid</code> cookies and database sessions remain. Recovery is additive.</p>
+<div class="grid"><table><tr><th>Area</th><th>Implementation</th></tr><tr><td>Public request</td><td><code>/recover</code> with username, generic confirmation, and a later code-entry path</td></tr>
+<tr><td>Reset</td><td><code>/recover/reset</code> with username, 8-digit code, new password and confirmation</td></tr>
 <tr><td>Owner UI</td><td>Lazy-loaded Account Management on Profile, only for the configured owner UUID</td></tr>
-<tr><td>Authorization</td><td>TASBIHTRACK_APP_OWNER_USER_ID. Missing or invalid values fail closed</td></tr>
-<tr><td>Codes</td><td>crypto.randomInt, 8 digits with leading zeros, HMAC-SHA256 bound to user and request</td></tr>
-<tr><td>Owner MFA</td><td>otpauth TOTP, AES-256-GCM secret storage, single-use emergency codes</td></tr>
-<tr><td>Rate limits</td><td>Persistent recovery_rate_events rows, not in-memory counters</td></tr>
-<tr><td>Secrets</td><td>Server-only TASBIHTRACK_RECOVERY_SECRET and TASBIHTRACK_MFA_SECRET</td></tr>
-</table></div>
-<p>Ordinary users never load the owner dashboard or authenticator libraries. Recovery pages send Cache-Control: no-store. The service worker still treats navigations as network-only, so public/sw.js was not bumped.</p>
-
-<h2><span class="num">04</span>Recovery workflow</h2>
-<ol>
-<li>A signed-out person opens Forgot password, enters a username, and submits Request Recovery.</li>
-<li>The server always returns: “If an eligible account exists, your recovery request has been submitted. Contact the app owner privately to receive your recovery code.”</li>
-<li>The person may later open /recover/reset without submitting another request.</li>
-<li>The owner opens Profile, sees the pending count, independently verifies the person through a previously known contact, reauthenticates, and issues a code.</li>
-<li>The code is shown once, with copy, native share, countdown, revoke and Done. Leaving the screen clears the displayed code.</li>
-<li>The person enters the code and a new password. The server consumes the code, updates only the password hash, revokes sessions, and returns them to sign-in.</li>
-</ol>
-<p>A repeated public request does not invalidate an already issued code. The ordinary recovery path cannot reset the configured owner account.</p>
-
-<h2><span class="num">05</span>Owner provisioning procedure</h2>
-<p>This procedure is for a later authorized production setup. It was not run against production.</p>
-<ol>
-<li>Take and verify a production backup.</li>
-<li>Apply supabase/migrations/0006_account_recovery.sql only after owner authorization.</li>
-<li>Generate two independent 32+ byte secrets for TASBIHTRACK_RECOVERY_SECRET and TASBIHTRACK_MFA_SECRET. Store them only in the server environment. Never use NEXT_PUBLIC_ names.</li>
-<li>Read the existing owner account UUID from a private owner-operated query. Do not choose the first registered user, and do not authorize by username.</li>
-<li>Set TASBIHTRACK_APP_OWNER_USER_ID to that UUID.</li>
-<li>Deploy the application, sign in as the owner, enroll an authenticator, confirm a current TOTP, and store the eight emergency codes offline.</li>
-<li>Confirm a non-owner Profile has no Account Management section.</li>
-</ol>
-<p>If owner configuration is missing, owner actions fail closed and the public request path returns the generic confirmation without creating privileged work. Local testing used an isolated synthetic owner. No real production owner was selected or modified.</p>
-
-<h2><span class="num">06</span>Emergency recovery procedure</h2>
-<ol>
-<li>Sign in with the owner password.</li>
-<li>Use one unused emergency code in place of the TOTP when issuing a recovery code.</li>
-<li>Each emergency code is single-use and stored only as an HMAC digest.</li>
-<li>After the phone is replaced, keep the remaining unused codes offline.</li>
-</ol>
-<p>The ordinary Forgot password flow cannot bypass owner MFA or reset the owner password.</p>
-
-<h2><span class="num">07</span>Database migration summary</h2>
-<p>supabase/migrations/0006_account_recovery.sql is additive. It creates account_recovery_requests, account_recovery_codes, account_recovery_events, owner_mfa, owner_emergency_codes and recovery_rate_events. The migration adds foreign keys, open-request and active-code unique indexes, expiration indexes, RLS with zero policies, and Data API revokes. Existing users, sessions, trackers, entries and events are not rewritten. 0001_init.sql now treats both duplicate_object and duplicate_table as already-applied constraint errors so local re-apply stays safe. Local npm run db:dev applies migrations 0001–0006.</p>
-
-<h2><span class="num">08</span>Security controls</h2>
-<ul>
-<li>Generic public request and redeem errors, with no username enumeration</li>
-<li>Owner UUID from server configuration only</li>
-<li>Fresh owner password plus TOTP or emergency code before issuing a recovery code</li>
-<li>Identity confirmation checkbox; the request itself is not identity proof</li>
-<li>15-minute single-use codes, five failed attempts, previous active codes revoked on reissue</li>
-<li>HMAC digests only; plaintext codes are not stored, logged, or placed in URLs</li>
-<li>Failed redeem attempts persist even when redemption is rejected</li>
-<li>Concurrent redemption is serialized with row locks</li>
-<li>Successful reset revokes every session for that user</li>
-<li>Rate limits: 3 requests per username per hour, 15 per source IP per hour, 10 failed redemptions per source IP per hour, 5 owner reauthentication failures per 15 minutes</li>
-<li>Source IP comes from server headers</li>
-<li>Recovery, MFA and owner dashboard responses are not cached</li>
-<li>Password reset is online-only and is never queued offline</li>
-</ul>
-
-<h2><span class="num">09</span>Mobile screenshots</h2>
-<p>Synthetic local screenshots only. No recovery codes, MFA secrets, emergency codes or family records are included. Sign-in remains a compact card. Forgot password sits under Sign In. At 320×568 the form needs a short scroll. No horizontal overflow was measured at 320.</p>
-<div class="shots">
-<figure><img src="phase4-screenshots/phase4-signin-forgot-320.png" alt="Sign-in with Forgot password at 320 by 568"><figcaption>Sign-in with Forgot password at 320×568</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-recover-320.png" alt="Recovery request at 320 by 568"><figcaption>Recovery request at 320×568</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-recover-360.png" alt="Recovery request at 360 by 800"><figcaption>Recovery request at 360×800</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-reset-submit-320.png" alt="Reset form at 320 by 568"><figcaption>Reset form at 320×568</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-recover-dark-390.png" alt="Recovery request in dark mode"><figcaption>Recovery request in dark mode</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-recover-tablet.png" alt="Recovery request on tablet"><figcaption>Recovery request on tablet</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-user-profile-no-management-390.png" alt="Ordinary Profile without Account Management"><figcaption>Ordinary Profile without Account Management</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-owner-dashboard-after-reset-390.png" alt="Owner dashboard after a completed reset"><figcaption>Owner dashboard after a completed reset</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-reset-success-390.png" alt="Reset success"><figcaption>Reset success</figcaption></figure>
-<figure><img src="phase4-screenshots/phase4-history-preserved-390.png" alt="Preserved Dhikr history after reset"><figcaption>Preserved Dhikr history after reset</figcaption></figure>
-</div>
-
-<h2><span class="num">10</span>Test results</h2>
-<div class="grid"><table>
-<tr><th>Gate</th><th>Result</th></tr>
-<tr><td>npm test</td><td>312 passed, 40 files. Previous 296 remain. 16 recovery tests added</td></tr>
+<tr><td>Authorization</td><td><code>TASBIHTRACK_APP_OWNER_USER_ID</code>. Missing or invalid values fail closed</td></tr>
+<tr><td>Codes</td><td><code>crypto.randomInt</code>, 8 digits with leading zeros, HMAC-SHA256 bound to user and request</td></tr>
+<tr><td>Owner MFA</td><td><code>otpauth</code> TOTP, AES-256-GCM secret storage, single-use emergency codes</td></tr>
+<tr><td>Replacement</td><td>Pending replacement secret stored separately until the new authenticator is confirmed</td></tr>
+<tr><td>Rate limits</td><td>Persistent <code>recovery_rate_events</code> rows</td></tr>
+<tr><td>Secrets</td><td>Server-only <code>TASBIHTRACK_RECOVERY_SECRET</code> and <code>TASBIHTRACK_MFA_SECRET</code></td></tr></table></div>
+<p>Ordinary users never load the owner dashboard or authenticator libraries. Recovery pages send <code>Cache-Control: no-store</code>. The service worker treats navigations as network-only.</p>
+<h2><span class="num">04</span>Owner authenticator replacement</h2>
+<ol><li>The owner signs in and opens Account Management.</li><li>Replace authenticator requires the current owner password and one unused emergency code. A TOTP code cannot start this flow.</li><li>The emergency code is consumed when replacement starts. The new authenticator secret is stored encrypted in <code>owner_mfa.replacement_secret_ciphertext</code>. The previous authenticator stays active.</li><li>On the same phone, Open in authenticator launches the <code>otpauth</code> setup link. The setup key is also shown for manual entry.</li><li>The owner confirms a current code from the new authenticator.</li><li>Confirmation replaces the active secret, clears the pending replacement, deletes every previous emergency code, and issues eight new emergency codes.</li><li>The new emergency codes are shown once and cleared when the owner confirms they were saved.</li></ol>
+<p>If the page is reloaded during replacement, the owner can continue with the owner password without consuming another emergency code. Cancelling replacement discards the pending secret and leaves the previous authenticator in place. The emergency code used to start replacement is not restored.</p>
+<p>The confirmation code is recorded as used, so the next authenticator code for issuing a recovery code must come from a later 30-second step.</p>
+<h2><span class="num">05</span>Complete owner lockout</h2>
+<p>There is no public owner password recovery, master password, hardcoded credential or MFA bypass. If the owner loses both the authenticator and every emergency code, recovery is a private operational procedure performed by the application owner through the database console.</p>
+<ol><li>Confirm the person operating the console is the application owner through the existing hosting and database account controls.</li><li>Take and verify a backup before changing anything.</li><li>Identify the owner row only by the configured <code>TASBIHTRACK_APP_OWNER_USER_ID</code>.</li><li>In one transaction, delete that owner's <code>owner_emergency_codes</code> and <code>owner_mfa</code> rows, revoke that owner's sessions, and revoke any active recovery codes.</li><li>Rotate <code>TASBIHTRACK_RECOVERY_SECRET</code> and <code>TASBIHTRACK_MFA_SECRET</code> in the server environment.</li><li>If the owner password is also lost, set a new bcrypt cost-12 hash for that same UUID through the private console. Do not create a replacement user.</li><li>Sign in as the owner, enroll a new authenticator, and store the new emergency codes offline.</li></ol>
+<p>This procedure was not run against production.</p>
+<h2><span class="num">06</span>Security verification matrix</h2>
+<p>Synthetic accounts on the isolated local database. TOTP issuance and emergency-code fallback were verified separately.</p>
+<div class="grid"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Normal TOTP issuance</td><td>Pass</td></tr>
+<tr><td>Emergency-code fallback issuance</td><td>Pass</td></tr>
+<tr><td>Incorrect authenticator code</td><td>Rejected</td></tr>
+<tr><td>Expired authenticator code</td><td>Rejected</td></tr>
+<tr><td>TOTP replay</td><td>Rejected</td></tr>
+<tr><td>Single-use emergency codes</td><td>Reuse rejected</td></tr>
+<tr><td>Concurrent emergency-code use</td><td>One success</td></tr>
+<tr><td>Recovery code expiry</td><td>Rejected</td></tr>
+<tr><td>Recovery code revocation</td><td>Rejected</td></tr>
+<tr><td>Recovery code reissue</td><td>Previous code invalidated</td></tr>
+<tr><td>Concurrent redemption</td><td>One success</td></tr>
+<tr><td>Persistent rate limits</td><td>Pass across failed owner reauthentication and repeated requests</td></tr>
+<tr><td>Server-side owner authorization</td><td>Non-owner dashboard, issue, dismiss, revoke and replacement refused</td></tr>
+<tr><td>Absent owner configuration</td><td>Public request stays generic; owner actions fail closed</td></tr>
+<tr><td>Session invalidation after reset</td><td>All sessions for that user removed</td></tr>
+<tr><td>User UUID and existing data</td><td>UUID, username, trackers and progress preserved</td></tr>
+<tr><td>Pending offline writes after reset</td><td>Recovery does not clear the write queue</td></tr>
+<tr><td>Cross-account offline sync</td><td>Queue reads stay scoped by <code>by_user</code></td></tr>
+<tr><td>Uncached recovery responses</td><td><code>/recover</code> and <code>/recover/:path*</code> send <code>no-store</code></td></tr>
+<tr><td>Authenticator replacement</td><td>Old secret remains until confirmation; old TOTP fails afterward</td></tr></table></div>
+<p>Offline queue behavior was checked through the recovery source contract and the existing queue-isolation tests. The offline PWA check also passed.</p>
+<h2><span class="num">07</span>Plaintext recovery-code handling</h2>
+<p>The earlier report's mention of a recovery code stored in gitignored local storage referred to the Phase 4 browser-validation harness file <code>.local/phase4-browser.json</code>. The application itself did not write that file.</p>
+<p>That harness field and the stored emergency codes were removed. The application keeps issued recovery codes, authenticator secrets and emergency codes only in transient React state. Recovery services, actions and screens do not write them to <code>localStorage</code>, <code>sessionStorage</code>, files, logs, URLs or analytics. Database storage uses HMAC digests or ciphertext. The Phase 4A screenshot harness keeps synthetic secrets in process memory and masks them before capture.</p>
+<h2><span class="num">08</span>Password policy recommendation</h2>
+<p>The existing password requirement remains at least 6 characters and at most 256. It was not changed, so existing accounts stay compatible.</p>
+<p>A later owner-approved change could require at least 10 characters for new passwords and password resets, while continuing to accept existing passwords at sign-in. Passphrases should be encouraged. Any such change should be announced and applied only to newly chosen passwords.</p>
+<h2><span class="num">09</span>Before and after UI</h2>
+<div class="grid"><table><tr><th>Area</th><th>Phase 4</th><th>Phase 4A</th></tr><tr><td>Reset success</td><td>Reset instructions remained, with two Back to Sign In actions</td><td>Dedicated Password updated state with one Sign In action</td></tr>
+<tr><td>Account Management</td><td>Mixed request list and raw event names</td><td>Separate pending, completed and activity sections</td></tr>
+<tr><td>Activity</td><td>Dense technical log</td><td>Readable descriptions, icons, localized times, latest five and View all</td></tr>
+<tr><td>Empty state</td><td>Minimal</td><td>Friendly empty states for each section</td></tr>
+<tr><td>Authenticator</td><td>Enrollment only</td><td>Enrollment, same-device setup and replacement</td></tr>
+<tr><td>Sign-in</td><td>Forgot password under Sign In</td><td>Same branding with tighter short-screen spacing</td></tr></table></div>
+<p>Before: <code>docs/phase4-screenshots/phase4-reset-success-390.png</code> and <code>docs/phase4-screenshots/phase4-owner-dashboard-after-reset-390.png</code>.</p>
+<p>After: <code>docs/phase4a-screenshots/reset-success-390.png</code> and <code>docs/phase4a-screenshots/owner-completed-390.png</code>.</p>
+<div class="shots"><figure><img src="phase4-screenshots/phase4-reset-success-390.png" alt="Before: reset success"><figcaption>Before: reset success</figcaption></figure>
+<figure><img src="phase4a-screenshots/reset-success-390.png" alt="After: Password updated"><figcaption>After: Password updated</figcaption></figure>
+<figure><img src="phase4-screenshots/phase4-owner-dashboard-after-reset-390.png" alt="Before: Account Management"><figcaption>Before: Account Management</figcaption></figure>
+<figure><img src="phase4a-screenshots/owner-completed-390.png" alt="After: Account Management"><figcaption>After: Account Management</figcaption></figure></div>
+<h2><span class="num">10</span>Screenshots</h2>
+<p>Production-build screenshots of synthetic accounts are in <code>docs/phase4a-screenshots/</code>. Widths covered are 320, 360, 390, 430 and tablet. Sensitive values were masked before capture.</p>
+<div class="grid"><table><tr><th>Screen</th><th>Files</th></tr><tr><td>Sign-in branding and Forgot password</td><td><code>signin-brand-*.png</code>, <code>signin-forgot-*.png</code></td></tr>
+<tr><td>Forgot password</td><td><code>forgot-password-*.png</code></td></tr>
+<tr><td>Request submitted</td><td><code>request-submitted-*.png</code></td></tr>
+<tr><td>Pending owner request</td><td><code>owner-pending-*.png</code></td></tr>
+<tr><td>Owner identity confirmation</td><td><code>owner-identity-390.png</code></td></tr>
+<tr><td>Authenticator verification</td><td><code>authenticator-setup-masked-390.png</code>, <code>owner-identity-390.png</code></td></tr>
+<tr><td>Recovery code issued, masked</td><td><code>recovery-code-issued-masked-*.png</code></td></tr>
+<tr><td>Invalid and expired code errors</td><td><code>invalid-code-*.png</code>, <code>expired-code-390.png</code></td></tr>
+<tr><td>Password reset success</td><td><code>reset-success-*.png</code></td></tr>
+<tr><td>Account Management empty and populated</td><td><code>owner-empty-390.png</code>, <code>owner-completed-390.png</code>, <code>owner-pending-*.png</code></td></tr>
+<tr><td>Emergency authenticator replacement</td><td><code>emergency-replacement-390.png</code>, <code>emergency-replacement-setup-masked-390.png</code></td></tr>
+<tr><td>Dark mode</td><td><code>recover-dark-390.png</code>, <code>owner-dashboard-dark-390.png</code></td></tr></table></div>
+<p>At 320×568 the sign-in branding stays at the top and Forgot password is reached with a short scroll. At 390×844 both are visible together. Primary actions use the existing 44–56 px touch targets. Success and confirmation states move focus to the status message. Errors use <code>role="alert"</code>, and pending actions show a loading state.</p>
+<div class="shots"><figure><img src="phase4a-screenshots/forgot-password-320.png" alt="Forgot password at 320"><figcaption>Forgot password at 320</figcaption></figure>
+<figure><img src="phase4a-screenshots/request-submitted-390.png" alt="Request submitted"><figcaption>Request submitted</figcaption></figure>
+<figure><img src="phase4a-screenshots/owner-pending-390.png" alt="Pending owner request"><figcaption>Pending owner request</figcaption></figure>
+<figure><img src="phase4a-screenshots/owner-identity-390.png" alt="Owner identity confirmation"><figcaption>Owner identity confirmation</figcaption></figure>
+<figure><img src="phase4a-screenshots/authenticator-setup-masked-390.png" alt="Authenticator setup, masked"><figcaption>Authenticator setup, masked</figcaption></figure>
+<figure><img src="phase4a-screenshots/recovery-code-issued-masked-390.png" alt="Recovery code issued, masked"><figcaption>Recovery code issued, masked</figcaption></figure>
+<figure><img src="phase4a-screenshots/invalid-code-390.png" alt="Invalid code"><figcaption>Invalid code</figcaption></figure>
+<figure><img src="phase4a-screenshots/expired-code-390.png" alt="Expired code, masked"><figcaption>Expired code, masked</figcaption></figure>
+<figure><img src="phase4a-screenshots/owner-empty-390.png" alt="Empty requests"><figcaption>Empty requests</figcaption></figure>
+<figure><img src="phase4a-screenshots/emergency-replacement-390.png" alt="Authenticator replacement"><figcaption>Authenticator replacement</figcaption></figure>
+<figure><img src="phase4a-screenshots/emergency-replacement-setup-masked-390.png" alt="Replacement setup, masked"><figcaption>Replacement setup, masked</figcaption></figure>
+<figure><img src="phase4a-screenshots/recover-dark-390.png" alt="Dark mode recovery"><figcaption>Dark mode recovery</figcaption></figure>
+<figure><img src="phase4a-screenshots/owner-dashboard-dark-390.png" alt="Dark mode Account Management"><figcaption>Dark mode Account Management</figcaption></figure>
+<figure><img src="phase4a-screenshots/signin-forgot-390.png" alt="Sign-in with Forgot password"><figcaption>Sign-in with Forgot password</figcaption></figure>
+<figure><img src="phase4a-screenshots/forgot-password-tablet.png" alt="Tablet recovery"><figcaption>Tablet recovery</figcaption></figure></div>
+<h2><span class="num">11</span>Database and release safety</h2>
+<p><code>0006_account_recovery.sql</code> is additive. It creates six recovery tables and does not rewrite users, sessions, trackers, entries or events.</p>
+<p><code>0007_owner_mfa_replacement.sql</code> adds two nullable columns to <code>owner_mfa</code> and extends the recovery event-type check. It is safe to re-apply.</p>
+<p>The historical <code>0001_init.sql</code> change only adds <code>duplicate_table</code> handlers around three existing constraint blocks. The resulting schema is unchanged. Local migration application sends each file as a whole, so those handlers keep re-application safe. Production has already applied <code>0001</code> and does not re-run it. The change was retained and proven by applying the migrations twice on disposable databases.</p>
+<p>Backup compatibility was verified on disposable local databases:</p>
+<div class="grid"><table><tr><th>Schema</th><th>Backup and isolated restore</th></tr><tr><td>Previous release, migrations 0001–0005</td><td>Pass, 6 tables</td></tr>
+<tr><td>Recovery release, migrations 0001–0007</td><td>Pass, 12 tables</td></tr>
+<tr><td>Current local dataset</td><td>Pass. Archive <code>1011-local-20261228-123521.dump.enc</code>. Restored users=5, trackers=39, entries=18356, events=290</td></tr></table></div>
+<p>A partial recovery schema is still refused.</p>
+<h2><span class="num">12</span>Disaster recovery invalidation</h2>
+<p>A restored archive can bring back sessions, recovery codes and emergency credentials that were valid when the backup was taken. After a real disaster recovery, and before reopening the application:</p>
+<ol><li>Delete all restored sessions.</li><li>Revoke every active recovery code and expire open recovery requests.</li><li>Rotate <code>TASBIHTRACK_RECOVERY_SECRET</code> so restored recovery and emergency-code digests no longer match.</li><li>Remove the restored <code>owner_mfa</code> and <code>owner_emergency_codes</code> rows and rotate <code>TASBIHTRACK_MFA_SECRET</code>.</li><li>Rotate <code>SESSION_SECRET</code> if session theft is suspected.</li><li>Re-enroll the owner authenticator and store the new emergency codes offline.</li><li>Confirm Account Management opens only for the configured owner UUID.</li></ol>
+<p>Do not restore into production or <code>tasbihtrack_dev</code> during drills.</p>
+<h2><span class="num">13</span>Zod advisory</h2>
+<p><code>npm audit --omit=dev</code> still reports GHSA-mrhx-c7xc-m3w5 for Zod below 4.6.6: memory exhaustion while validating oversized constrained collections. The recovery schemas validate fixed objects with bounded strings and a UUID. They do not validate arrays, records, maps or sets. The recovery implementation is therefore not exposed through that collection path. No dependency upgrade was performed.</p>
+<h2><span class="num">14</span>Test results</h2>
+<div class="grid"><table><tr><th>Gate</th><th>Result</th></tr><tr><td><code>npm test</code></td><td>324 passed, 41 files. Recovery integration files now run serially because they share the local database</td></tr>
 <tr><td>Typecheck, lint, SQL lint, avatars</td><td>Pass</td></tr>
-<tr><td>Production build</td><td>Pass. /recover 5.14 kB / 118 kB first load. /recover/reset 1.73 kB / 119 kB. Profile 14.1 kB / 189 kB</td></tr>
-<tr><td>db:verify</td><td>Pass, including check 16. Check 13 UNKNOWN, expected locally</td></tr>
-<tr><td>db:verify:summary</td><td>Checks 1–6, 8, 9, 11 and 12 PASS. Check 7 WARNING because API roles are absent. Check 10 UNKNOWN</td></tr>
-<tr><td>Summary fixture tests</td><td>Pass, including empty-database recovery UNKNOWN</td></tr>
-<tr><td>Synthetic backup and isolated restore</td><td>Pass. Archive 1011-local-20261228-115555.dump.enc. Restored local counts: users=5, trackers=39, entries=18317, events=290</td></tr>
-<tr><td>npm audit --omit=dev</td><td>1 high Zod advisory, unchanged</td></tr>
-<tr><td>npm audit</td><td>17 findings: 9 moderate, 3 high, 5 critical. No unrelated upgrades</td></tr>
-<tr><td>npm run db:test</td><td>Pre-existing local miss: the script reads .env.local, while this checkout uses .env.development.local</td></tr>
-</table></div>
-
-<h2><span class="num">11</span>Browser validation evidence</h2>
-<ol>
-<li>recuser requested recovery and received the generic confirmation.</li>
-<li>recowner opened Profile and saw Account Management with one pending request.</li>
-<li>The owner confirmed independent identity verification.</li>
-<li>The owner reauthenticated with password and an emergency code after authenticator enrollment.</li>
-<li>A recovery code was issued and stored only in gitignored local storage. The code panel was not screenshotted.</li>
-<li>recuser entered the code on /recover/reset.</li>
-<li>The password reset succeeded and returned to sign-in.</li>
-<li>The old password was rejected.</li>
-<li>The new password signed in.</li>
-<li>The previous session was rejected and redirected to /.</li>
-<li>The synthetic Keep history goal remained at 11 / 100.</li>
-<li>recuser Profile had no Account Management section.</li>
-</ol>
-<p>Viewports checked: 320×568, 360×800, 390×844, 430×932, tablet and desktop. Dark mode was checked on the recovery screen.</p>
-
-<h2><span class="num">12</span>Performance comparison</h2>
-<p>Local production build, 3 samples, synthetic bench accounts. These are not production numbers.</p>
-<div class="grid"><table>
-<tr><th>Measure</th><th>Phase 3 local</th><th>Phase 4 local</th></tr>
-<tr><td>Large dashboard decoded response</td><td>65,118 bytes</td><td>65,129 bytes</td></tr>
-<tr><td>Large warm startup, 390×844</td><td>143 ms</td><td>143 ms</td></tr>
-<tr><td>Large throttled warm startup</td><td>699 ms</td><td>736 ms</td></tr>
-<tr><td>Large progress visual feedback</td><td>55 ms</td><td>56 ms</td></tr>
-<tr><td>Large throttled visual feedback</td><td>119 ms</td><td>110 ms</td></tr>
-</table></div>
-<p>No full-history download appeared on dashboard startup. History still transfers the full account when requested. Benchmark, payload breakdown, browser performance and offline PWA checks passed.</p>
-
-<h2><span class="num">13</span>Backup and restore compatibility</h2>
-<p>Encrypted synthetic backup now includes the six recovery tables. Digests, ciphertext and rate-limit hashes are treated as secret material. A restore can revive previously active recovery codes, emergency codes and sessions from the archive. After any restoration, rotate TASBIHTRACK_RECOVERY_SECRET so restored code digests no longer match. Rotate TASBIHTRACK_MFA_SECRET only if the owner will re-enroll; otherwise keep the same MFA secret so the restored authenticator ciphertext remains readable. Revoke restored sessions if the restore is a security event. Do not restore into production or tasbihtrack_dev.</p>
-
-<h2><span class="num">14</span>Production deployment checklist</h2>
-<ol>
-<li>Review this report and the synthetic screenshots.</li>
-<li>Take and independently restore a production backup.</li>
-<li>Apply migration 0006 to production.</li>
-<li>Set the three server-only recovery environment variables.</li>
-<li>Provision the real owner UUID.</li>
-<li>Deploy, confirm bom1, and enroll the owner authenticator on a phone.</li>
-<li>Verify a non-owner cannot open Account Management.</li>
-<li>Keep the previous production deployment as the rollback target.</li>
-</ol>
-
-<h2><span class="num">15</span>Application rollback procedure</h2>
-<ol>
-<li>Redeploy the previous production commit abf9e4c6abc906b64a3c33ae216a6b3a6699005f.</li>
-<li>Leave the additive recovery tables in place. The previous application ignores them.</li>
-<li>Remove the new environment variables only after the previous application is live.</li>
-<li>Do not drop recovery tables during an emergency rollback.</li>
-</ol>
-
-<h2><span class="num">16</span>Remaining limitations</h2>
-<ul>
-<li>Production migration, owner provisioning, push and deploy are still unauthorized.</li>
-<li>Push notifications are outside this release.</li>
-<li>Owner MFA re-enrollment after a lost phone still depends on remaining emergency codes.</li>
-<li>Shared family networks share the IP rate-limit budget.</li>
-<li>The owner activity list can show sanitized events from deleted local test users.</li>
-<li>Large-account History still transfers the full account.</li>
-<li>The Zod advisory remains.</li>
-<li>npm run db:test still looks for .env.local.</li>
-<li>Installed-device certification remains outstanding.</li>
-<li>Group Tasbih is not started.</li>
-</ul>
-
-<h2><span class="num">17</span>Files changed</h2>
-<p>Schema and verification, recovery services, recovery UI, package files, environment placeholders, local setup helpers, this review, status, roadmap, AGENTS.md and Phase 2B environment notes. The Markdown review lists the paths.</p>
-
-<h2><span class="num">18</span>Local commits</h2>
-<p>b859ab3 Add additive account recovery schema and local verification. 190293d Implement owner-assisted recovery, MFA, and persistent rate limits. 1a436a3 Add mobile recovery screens and owner Account Management. c36dd77 Record the Phase 4 recovery review, screenshots, and local handoff. Nothing in this phase is pushed.</p>
-
-<h2><span class="num">19</span>Overall development progress</h2>
-<p>Phases 1–3D remain the production baseline at abf9e4c. Phase 4 is implemented locally. Phase 5 dependency work, Phase 6 Group Tasbih and installed-device certification remain open.</p>
-
+<tr><td>Production build</td><td>Pass. <code>/recover</code> 5.2 kB / 118 kB. <code>/recover/reset</code> 2.49 kB / 121 kB. Profile 14.1 kB / 189 kB</td></tr>
+<tr><td><code>db:verify</code></td><td>Pass, including check 16 with replacement columns. Check 13 UNKNOWN, expected locally</td></tr>
+<tr><td><code>db:verify:summary</code></td><td>Checks 1–6, 8, 9, 11 and 12 PASS. Check 7 WARNING because API roles are absent. Check 10 UNKNOWN</td></tr>
+<tr><td>Summary fixture tests</td><td>Pass</td></tr>
+<tr><td>Synthetic backup and isolated restore</td><td>Pass for pre-0006 and post-0007 schemas</td></tr>
+<tr><td><code>npm audit --omit=dev</code></td><td>1 high Zod advisory, unchanged</td></tr>
+<tr><td><code>npm audit</code></td><td>17 findings: 9 moderate, 3 high, 5 critical. No unrelated upgrades</td></tr></table></div>
+<h2><span class="num">15</span>Performance comparison</h2>
+<p>Local production build, 3 samples, synthetic <code>bench_large</code>. These are not production numbers.</p>
+<div class="grid"><table><tr><th>Measure</th><th>Phase 4 local</th><th>Phase 4A local</th></tr><tr><td>Large dashboard decoded response</td><td>65,129 bytes</td><td>65,116 bytes</td></tr>
+<tr><td>Large warm startup, 390×844</td><td>143 ms</td><td>146 ms</td></tr>
+<tr><td>Large throttled warm startup</td><td>736 ms</td><td>693 ms</td></tr>
+<tr><td>Large progress visual feedback</td><td>56 ms</td><td>55 ms</td></tr>
+<tr><td>Large throttled visual feedback</td><td>110 ms</td><td>117 ms</td></tr></table></div>
+<p>Dashboard startup did not fetch full history. Benchmark, payload breakdown, browser performance and offline PWA checks passed.</p>
+<h2><span class="num">16</span>Production setup sequence</h2>
+<p>Stop here until the owner authorizes the next steps.</p>
+<ol><li>Review this report and the synthetic screenshots.</li><li>Take and independently restore a production backup. The backup utility now accepts the pre-0006 schema.</li><li>Apply <code>0006_account_recovery.sql</code>, then <code>0007_owner_mfa_replacement.sql</code>.</li><li>Verify the schema summary shows six recovery tables and both replacement columns.</li><li>Generate two independent 32+ byte secrets for <code>TASBIHTRACK_RECOVERY_SECRET</code> and <code>TASBIHTRACK_MFA_SECRET</code>. Store them only in the server environment.</li><li>Set <code>TASBIHTRACK_APP_OWNER_USER_ID</code> to the existing owner account UUID.</li><li>Deploy, confirm <code>bom1</code>, and enroll the owner authenticator.</li><li>Store the emergency codes offline.</li><li>Verify a non-owner cannot open Account Management.</li><li>Keep the previous production deployment as the rollback target.</li></ol>
+<h2><span class="num">17</span>Rollback procedure</h2>
+<ol><li>Redeploy the previous production commit <code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code>.</li><li>Leave the additive recovery tables and replacement columns in place. The previous application ignores them.</li><li>Revoke any issued recovery codes, or rotate <code>TASBIHTRACK_RECOVERY_SECRET</code>.</li><li>Remove the new environment variables only after the previous application is live.</li><li>Do not drop recovery tables during an emergency rollback.</li></ol>
+<h2><span class="num">18</span>Remaining limitations</h2>
+<ul><li>All Phase 4A verification is local. Production has not been migrated, provisioned or deployed.</li><li>Authenticator replacement requires at least one unused emergency code. Complete lockout is an operational procedure.</li><li>Starting replacement consumes an emergency code even if replacement is later cancelled.</li><li>Shared family networks share the IP rate-limit budget.</li><li>Dismiss and revoke require the owner session but not a fresh authenticator code.</li><li>The password minimum remains 6 characters.</li><li>Large-account History still transfers the full account.</li><li>The Zod advisory remains.</li><li><code>npm run db:test</code> still looks for <code>.env.local</code>.</li><li>Installed-device certification remains outstanding.</li><li>Group Tasbih is not started.</li></ul>
+<h2><span class="num">19</span>Local commits</h2>
+<ol><li><code>5756932</code> Add owner authenticator replacement and recovery security coverage.</li><li><code>8f0001a</code> Refine Account Management and public recovery screens.</li><li><code>45b9664</code> Allow encrypted backups before and after the recovery schema.</li></ol>
+<p>This review and the Phase 4A screenshots follow in a documentation commit. Nothing is pushed.</p>
 <h2><span class="num">20</span>GO / NO-GO</h2>
-<p>NO-GO for production. Local implementation, tests, browser validation, backup compatibility and performance comparison are complete enough for owner review. Production migration, real owner provisioning, push and deploy still require a new explicit authorization.</p>
+<p><strong>NO-GO for production.</strong> The local implementation is ready for owner review. A production release still needs a new explicit authorization, a verified production backup, authorized migrations, owner provisioning and deployment verification.</p>
 </main>
 </html>

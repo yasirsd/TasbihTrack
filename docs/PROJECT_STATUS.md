@@ -1,6 +1,6 @@
 # 1011 Tracker status · 28 December 2026
 
-**Phase 4 account recovery is implemented locally and is NO-GO for production.** Start with [the Phase 4 review](PHASE4_ACCOUNT_RECOVERY.md), [standalone HTML](PHASE4_ACCOUNT_RECOVERY.html), [Phase 3D release review](PHASE3D_RELEASE_REVIEW.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
+**Phase 4A account recovery refinement is complete locally and is NO-GO for production.** Start with [the Phase 4A review](PHASE4_ACCOUNT_RECOVERY.md), [standalone HTML](PHASE4_ACCOUNT_RECOVERY.html), [Phase 3D release review](PHASE3D_RELEASE_REVIEW.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
 
 | Phase | Verified position |
 | --- | --- |
@@ -8,7 +8,8 @@
 | 2 | Dedicated synthetic Postgres, encrypted logical restore and local Chrome matrix verified. No historical browser baseline. |
 | 3 | Local performance certification remains the 27 December evidence, rechecked on 28 December after Phase 4. 312 tests passed. Large-account History still transfers about 4.28 MB. Throttled feedback still exceeds 100 ms. |
 | 3D | Released to production at `abf9e4c6abc906b64a3c33ae216a6b3a6699005f`. Owner restore PASS. Mumbai `bom1` execution confirmed. |
-| 4 | Owner-assisted recovery implemented locally. Awaiting owner review before any production migration, provisioning, push or deploy. |
+| 4 | Owner-assisted recovery implemented locally. |
+| 4A | Authenticator replacement, security verification, UI refinement and backup compatibility verified locally. 324 tests passed. NO-GO for production pending owner authorization. |
 | 5 | Import preflight, offline retention and account checks in place. Runtime audit still flags Zod. |
 | 6 | Group requirements recorded. No implementation. |
 | 7 | Production release is live. Installed-device certification remains outstanding. |
@@ -17,4 +18,4 @@
 
 Capture branch, status, refs, reflogs and untracked files before any refresh. Compare against the recovery section and git log since abf9e4c. Preserve .local evidence privately. The modified tsconfig.tsbuildinfo and nine scripts/_phase3-* scratch probes were inherited. Do not stage them with application changes. Reuse the existing cluster after verifying the three synthetic bench accounts. Local recovery validation may also use recowner and recuser. Do not reseed to reproduce original counts. Run targeted gates, then follow AGENTS.md.
 
-Production remains the previously released `abf9e4c` baseline until the owner authorizes a Phase 4 release. Do not apply migration 0006, provision a real owner, push or deploy without new express authorization.
+Production remains the previously released `abf9e4c` baseline until the owner authorizes a recovery release. Do not apply migrations 0006 or 0007, provision a real owner, push or deploy without new express authorization.
