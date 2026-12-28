@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1011 Tracker · Phase 4B release preflight</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;background:#f7f5f1;color:#24262b;margin:0}main{width:min(1120px,93%);margin:32px auto 100px}header{padding:clamp(22px,5vw,65px);background:#36202a;color:white;border-radius:26px;border-top:7px solid #c72447}header b{color:#ffc497;font-size:12px;letter-spacing:.16em}h1{font-size:clamp(32px,6vw,70px);line-height:1.05;letter-spacing:-.045em;margin:24px 0 0}header+p{color:#73535b;font-size:14px}h2{margin:46px 0 16px;letter-spacing:-.025em;font-size:clamp(21px,3vw,29px);line-height:1.2}span.num{font:600 14px monospace;margin-right:14px;color:#ad1d3b}p,ol,ul{max-width:86ch;overflow-wrap:anywhere}li{margin:8px auto}h2:first-of-type+p{background:#fff3de;border-left:4px solid #cc7a17;padding:20px;font-weight:600;border-radius:4px 16px 16px 4px}.grid{overflow:auto;border-radius:14px;border:1px solid #e3dcd7;background:white;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 12px;vertical-align:top}th{background:#572739;color:white}td:first-child{font-weight:650;color:#7d1b3b;min-width:108px}tr:nth-child(odd){background:#fbf7f4}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:20px 0}.shots figure{margin:0;background:white;border:1px solid #e3dcd7;border-radius:16px;padding:10px}.shots img{width:100%;height:auto;border-radius:10px;display:block}.shots figcaption{font-size:13px;color:#73535b;margin-top:8px}@media print{body{background:white}main{width:100%;margin:0}.grid{overflow:visible}td,th{padding:4px;font-size:9px}*{print-color-adjust:exact}}
+pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;overflow:auto;font-size:13px}
+</style>
+<main>
+<header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 4B<br>Release preflight</h1></header>
+<p>28 December 2026 · Final local release preflight · Synthetic accounts only</p>
+<h2><span class="num">01</span>Decision</h2>
+<p><strong>Locally ready. Production remains stopped pending owner authorization.</strong> The offline password-reset scenario, authenticator replacement checks, migration rehearsal and release gates passed on the isolated local database and a local production build. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.</p>
+<p>The owner-operated steps are in the <a href="PHASE4B_PRODUCTION_MIGRATION_GUIDE.md">production migration guide</a>.</p>
+<h2><span class="num">02</span>Offline password-reset verification</h2>
+<p><code>node scripts/phase4b-offline-reset.mjs</code> drives headless Chrome at 390×844 against a local <code>next start</code> build and the isolated PostgreSQL 17 cluster. User A is synthetic <code>recuser</code>, user B is <code>bench_small</code>, and the owner is <code>recowner</code>. The reset and owner steps run in separate browser contexts through the normal application screens. The final run passed all 33 checks.</p>
+<div class="grid"><table><tr><th>Step</th><th>Result</th></tr><tr><td>Sign in as A and record an online +13</td><td>Saved</td></tr>
+<tr><td>Go offline and record +37</td><td>One queued write owned by A; dashboard shows Offline · 1 pending</td></tr>
+<tr><td>Reset A's password from another context</td><td>Forgot password, owner issuance and Reset Password succeeded</td></tr>
+<tr><td>Previous session</td><td>No sessions remain for A; the old cookie is sent back to sign-in</td></tr>
+<tr><td>Reconnect the original device</td><td>A is signed out and the queued write keeps its original UUID with zero failed attempts</td></tr>
+<tr><td>Sign in as B on that device</td><td>A's goal, history and pending notice are absent; A's cached snapshot is gone</td></tr>
+<tr><td>Sync under B</td><td>B sends no request for A's write; a replayed request from B's session is rejected</td></tr>
+<tr><td>Sign in as A with the new password</td><td>Old password rejected; one flush request stores the write once under A</td></tr>
+<tr><td>Duplicate replay of the same UUID</td><td>Accepted without creating another row</td></tr>
+<tr><td>Final totals and history</td><td>1 entry / 11 before, 3 entries / 61 after; dashboard and History match</td></tr></table></div>
+<p>The first run found that A's cached dashboard snapshot stayed in IndexedDB after the session was revoked. B's screens did not show it. Session checks and sign-in now remove cached snapshots for inactive accounts and leave the offline write queue untouched. The service worker version is now <code>1011-v9</code>.</p>
+<p>The scenario removes only the synthetic rows it created. Two harness assertions were corrected during development: progress amounts are returned as strings, and the baseline amount matched an existing entry.</p>
+<div class="shots"><figure><img src="phase4b-screenshots/offline-pending-390.png" alt="Offline pending progress"><figcaption>Offline pending progress</figcaption></figure>
+<figure><img src="phase4b-screenshots/history-after-sync-390.png" alt="History after the pending progress synced"><figcaption>History after the pending progress synced</figcaption></figure>
+<figure><img src="phase4b-screenshots/replacement-warning-320.png" alt="Replacement warning at 320 px"><figcaption>Replacement warning at 320 px</figcaption></figure></div>
+<h2><span class="num">03</span>Authenticator replacement verification</h2>
+<p>The review confirmed four issues: pending replacement never expired, any owner session could resume it with only the password, revoking a session left it usable, and the screen did not warn that the emergency code stays used. These are fixed without a new migration. The pending secret is now encrypted together with the session that started it.</p>
+<div class="grid"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Bounded expiry</td><td>15 minutes from start; expired state is discarded</td></tr>
+<tr><td>Unrelated session</td><td>Cannot resume or confirm; sees only an option to cancel</td></tr>
+<tr><td>Cancellation</td><td>Clears pending state; the used emergency code stays used</td></tr>
+<tr><td>Original authenticator</td><td>Still works until replacement is confirmed</td></tr>
+<tr><td>Previous emergency codes</td><td>Rejected after successful replacement</td></tr>
+<tr><td>Concurrent attempts</td><td>One start wins and uses one code; one confirmation wins; a cancel race stays consistent</td></tr>
+<tr><td>Session revocation or expiry</td><td>Pending authorization is discarded</td></tr>
+<tr><td>Warning</td><td>Shown before Start replacement and during setup</td></tr></table></div>
+<p><code>lib/recovery/mfa-replacement.integration.test.ts</code> adds 13 tests. The browser scenario also checks the warning, the other-session notice, resume, cancellation and confirmation.</p>
+<h2><span class="num">04</span>Migration preflight</h2>
+<p>The sequence is <code>0006_account_recovery.sql</code> followed by <code>0007_owner_mfa_replacement.sql</code>. <code>node scripts/verify-recovery-migration.mjs</code> rehearsed it on a disposable database. <code>0007</code> before <code>0006</code> is refused. The new read-only <code>docs/sql/verify-recovery-migration.sql</code> reports <code>READY_FOR_MIGRATION</code> before and <code>MIGRATION_VERIFIED</code> after, with 6 recovery tables, 42 columns, 19 constraints, 18 indexes, 2 triggers and 2 replacement columns. Core aggregate counts were unchanged.</p>
+<h2><span class="num">05</span>Release reconciliation</h2>
+<div class="grid"><table><tr><th>Item</th><th>Status</th></tr><tr><td>Local HEAD before this report</td><td><code>0e53cac</code> on <code>main</code></td></tr>
+<tr><td><code>origin/main</code> and GitHub <code>main</code></td><td><code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code></td></tr>
+<tr><td>Working tree</td><td>Only the inherited <code>tsconfig.tsbuildinfo</code> change and eleven untracked scratch files remain</td></tr>
+<tr><td>Staged files</td><td>None</td></tr>
+<tr><td>Sensitive files</td><td>None found in the outgoing commits or tracked paths</td></tr>
+<tr><td>Production backup readiness</td><td><code>npm.cmd run db:backup:production</code> and PostgreSQL 17.12 tools are available. The last verified production archive is <code>1011-prod-20261228-111707.dump.enc</code>. A fresh backup is required before migration</td></tr>
+<tr><td>Isolated restore readiness</td><td>Disposable <code>tasbihtrack_restore_*</code> databases on the local cluster; pre-0006 and post-0007 restores pass</td></tr>
+<tr><td>Rollback reference</td><td>Commit <code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code>, GitHub production deployment <code>8895923588</code></td></tr></table></div>
+<p>Commits awaiting push, oldest first:</p>
+<ol><li><code>b859ab3</code> Add additive account recovery schema and local verification.</li><li><code>190293d</code> Implement owner-assisted recovery, MFA, and persistent rate limits.</li><li><code>1a436a3</code> Add mobile recovery screens and owner Account Management.</li><li><code>c36dd77</code> Record the Phase 4 recovery review, screenshots, and local handoff.</li><li><code>57a351e</code> Record the Phase 4 review commit in the recovery handoff.</li><li><code>5756932</code> Add owner authenticator replacement and recovery security coverage.</li><li><code>8f0001a</code> Refine Account Management and public recovery screens.</li><li><code>45b9664</code> Allow encrypted backups before and after the recovery schema.</li><li><code>89a4391</code> Record the Phase 4A recovery review and masked screenshots.</li><li><code>9739837</code> Bind pending authenticator replacement to its session and expire it.</li><li><code>0e53cac</code> Clear stale account snapshots after session revocation and verify offline reset.</li></ol>
+<p>This report, the migration guide and the migration preflight follow in one documentation commit.</p>
+<h2><span class="num">06</span>Final gates</h2>
+<div class="grid"><table><tr><th>Gate</th><th>Result</th></tr><tr><td><code>npm test</code></td><td>338 passed, 42 files</td></tr>
+<tr><td>Typecheck, lint, SQL lint, avatars</td><td>Pass</td></tr>
+<tr><td>Production build</td><td>Pass. Profile 14.1 kB / 189 kB</td></tr>
+<tr><td><code>db:verify</code></td><td>Pass. Check 13 UNKNOWN, expected locally</td></tr>
+<tr><td><code>db:verify:summary</code> and fixture tests</td><td>Pass. Check 7 WARNING and check 10 UNKNOWN, expected locally</td></tr>
+<tr><td>Synthetic backup and isolated restore</td><td>Pass. <code>1011-local-20261228-130915.dump.enc</code>, users=5, trackers=39, entries=18395, events=290</td></tr>
+<tr><td>Benchmark, payload breakdown, offline PWA</td><td>Pass</td></tr>
+<tr><td>Browser performance</td><td>Pass on the final build</td></tr>
+<tr><td><code>npm audit --omit=dev</code></td><td>1 high Zod advisory, unchanged</td></tr>
+<tr><td><code>npm audit</code></td><td>17 findings: 9 moderate, 3 high, 5 critical, unchanged</td></tr></table></div>
+<p>Local production build, median of 3 samples for synthetic <code>bench_large</code>.</p>
+<div class="grid"><table><tr><th>Measure</th><th>Phase 4A</th><th>Phase 4B</th></tr><tr><td>Dashboard decoded response</td><td>65,116 bytes</td><td>65,104 bytes</td></tr>
+<tr><td>Warm startup, 390×844</td><td>146 ms</td><td>146 ms</td></tr>
+<tr><td>Throttled warm startup</td><td>693 ms</td><td>658 ms</td></tr>
+<tr><td>Progress visual feedback</td><td>55 ms</td><td>56 ms</td></tr>
+<tr><td>Throttled visual feedback</td><td>117 ms</td><td>116 ms</td></tr></table></div>
+<p>An earlier performance run timed out while priming the throttled large-account dashboard. Snapshot cleanup was then moved off the startup path, and the final run passed.</p>
+<h2><span class="num">07</span>Limitations</h2>
+<ul><li>All verification is local and synthetic. Production schema state was last observed during the Phase 3D release.</li><li>Offline mode was emulated in headless Chrome. Installed-device certification remains outstanding.</li><li>Pending offline writes remain stored on a shared device until their owner signs in again. Other accounts cannot see or sync them through the application.</li><li>The Zod advisory, the 6-character password minimum and the deferred production avatar leftover remain.</li></ul>
+<h2><span class="num">08</span>First owner-operated production step</h2>
+<p>After separate authorization, the owner runs <code>npm.cmd run db:backup:production</code> from the repository root with the local PostgreSQL cluster running, and confirms a new <code>1011-prod-*.dump.enc</code> archive with passing integrity and isolated restoration.</p>
+</main>
+</html>

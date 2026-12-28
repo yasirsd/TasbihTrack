@@ -7,7 +7,8 @@
 | 3 · Performance | Local implementation and validation | See PHASE3_PERFORMANCE_REVIEW.md. Follow up on slow devices, History transport and installed-device checks. |
 | 3D · Production release | Complete | Production baseline `abf9e4c` is live. Owner restore passed. Mumbai `bom1` execution confirmed. See PHASE3D_RELEASE_REVIEW.md. |
 | 4 · Forgot password | Implemented locally | Owner-assisted mobile recovery, TOTP, one-use 15-minute codes and session invalidation. |
-| 4A · Recovery refinement | Locally verified, NO-GO for production | Authenticator replacement, security matrix, refined UI and dual-schema backup are documented in PHASE4_ACCOUNT_RECOVERY.md. Production migration and owner provisioning still need owner authorization. |
+| 4A · Recovery refinement | Accepted for release preparation | Authenticator replacement, security matrix, refined UI and dual-schema backup are documented in PHASE4_ACCOUNT_RECOVERY.md. |
+| 4B · Release preflight | Locally ready, awaiting owner authorization | PHASE4B_RELEASE_PREFLIGHT.md records the final checks. PHASE4B_PRODUCTION_MIGRATION_GUIDE.md starts with an owner-operated production backup. |
 | 5 · Integrity and security | Partial safeguards | Resolve dependency exposure, test concurrent/offline writes across tabs, backup fidelity, least privilege and CSP. |
 | 6 · Group Tasbih | Deferred design | Separate private group permissions and contributions from personal trackers. Require owner approval before implementation. |
 | 7 · Production certification | Partial | Production schema, encrypted backup, isolated restore, deployment mapping and `bom1` region are verified. Installed-device matrix remains outstanding. |
