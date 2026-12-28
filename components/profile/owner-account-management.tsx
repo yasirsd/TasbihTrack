@@ -122,6 +122,7 @@ export function OwnerAccountManagement() {
       {dashboard?.mfaEnrolled && (
         <MfaReplacement
           replacementPending={dashboard.replacementPending}
+          replacementElsewhere={dashboard.replacementElsewhere}
           onChanged={() => void refresh()}
         />
       )}
@@ -555,9 +556,11 @@ function MfaEnrollment({ onEnrolled }: { onEnrolled: () => void }) {
 
 function MfaReplacement({
   replacementPending,
+  replacementElsewhere,
   onChanged,
 }: {
   replacementPending: boolean;
+  replacementElsewhere: boolean;
   onChanged: () => void;
 }) {
   const [open, setOpen] = React.useState(replacementPending);
@@ -582,6 +585,7 @@ function MfaReplacement({
     setEmergencyCode("");
     if (!result.ok) {
       setError(result.message);
+      onChanged();
       return;
     }
     setSecret(result.secret);
@@ -595,8 +599,16 @@ function MfaReplacement({
     setPending(false);
     if (!result.ok) {
       setError(result.message);
+      if (result.message === "Start authenticator replacement again on this device.") {
+        setSecret(null);
+        setUri(null);
+        setTotp("");
+        onChanged();
+      }
       return;
     }
+    setPassword("");
+    setTotp("");
     setSecret(null);
     setUri(null);
     setEmergency(result.emergencyCodes);
@@ -604,10 +616,18 @@ function MfaReplacement({
 
   async function cancel() {
     setPending(true);
-    await ownerCancelMfaReplacementAction();
+    const result = await ownerCancelMfaReplacementAction();
     setPending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
     setSecret(null);
     setUri(null);
+    setPassword("");
+    setEmergencyCode("");
+    setTotp("");
+    setError(null);
     setOpen(false);
     onChanged();
   }
@@ -625,6 +645,25 @@ function MfaReplacement({
     );
   }
 
+  if (replacementElsewhere && !secret) {
+    return (
+      <div className="space-y-3 rounded-2xl border border-border/60 p-3">
+        <p className="text-sm font-medium">Authenticator replacement in progress</p>
+        <p className="text-xs text-muted-foreground">
+          This replacement was started in another session. Finish it there, or cancel it to start again here.
+        </p>
+        <Button variant="outline" className="h-11 w-full" disabled={pending} onClick={() => void cancel()}>
+          Cancel replacement
+        </Button>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   if (!open) {
     return (
       <Button variant="outline" className="h-11 w-full" onClick={() => setOpen(true)}>
@@ -638,6 +677,11 @@ function MfaReplacement({
       <p className="text-sm font-medium">Replace a lost authenticator</p>
       <p className="text-xs text-muted-foreground">
         The current authenticator stays active until the new one is confirmed.
+      </p>
+      <p data-mfa-replace-warning className="rounded-xl bg-muted/60 p-2.5 text-xs text-foreground">
+        {secret || resume
+          ? "One emergency code has already been used. Cancelling or letting this replacement expire will not restore it. Finish within 15 minutes in this session."
+          : "Starting replacement uses one emergency code immediately. That code stays used even if you cancel. Finish within 15 minutes in this session."}
       </p>
       <FormField id="mfa-replace-password" label="Your password">
         <Input
@@ -664,7 +708,13 @@ function MfaReplacement({
               />
             </FormField>
           )}
-          <PendingButton variant="crimson" className="h-11 w-full" pending={pending} onClick={() => void begin()}>
+          <PendingButton
+            variant="crimson"
+            className="h-11 w-full"
+            pending={pending}
+            disabled={!password || (!resume && !emergencyCode.trim())}
+            onClick={() => void begin()}
+          >
             {resume ? "Continue replacement" : "Start replacement"}
           </PendingButton>
         </>

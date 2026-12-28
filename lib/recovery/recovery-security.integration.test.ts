@@ -103,6 +103,7 @@ describe("phase 4A recovery security", () => {
   const ownerPassword = "owner-pass-1";
   const userPassword = "user-pass-1";
   let totpSecret = "";
+  let ownerSession = "";
   let emergencyCodes: string[] = [];
   let emergencyIndex = 0;
   const nextEmergency = () => {
@@ -142,6 +143,12 @@ describe("phase 4A recovery security", () => {
     otherId = await insertUser(client, otherName, "other-pass-1");
     created.push(ownerId, userId, otherId);
     secrets.ownerUserId = ownerId;
+    const session = await client.query(
+      `insert into sessions (user_id, token_hash, expires_at)
+       values ($1, $2, now() + interval '1 day') returning id`,
+      [ownerId, crypto.randomBytes(16).toString("hex")],
+    );
+    ownerSession = String(session.rows[0].id);
 
     const tracker = await client.query(
       `insert into trackers (user_id, name, target_count) values ($1, 'Keep history', 100) returning id`,
@@ -220,6 +227,7 @@ describe("phase 4A recovery security", () => {
     expect(revoked.ok).toBe(false);
     const replaced = await beginOwnerMfaReplacement(db, {
       ownerUserId: userId,
+      sessionId: ownerSession,
       password: userPassword,
       emergencyCode: "AAAA-BBBB",
       secrets,
@@ -358,6 +366,7 @@ describe("phase 4A recovery security", () => {
     const oldSecret = totpSecret;
     const started = await beginOwnerMfaReplacement(db, {
       ownerUserId: ownerId,
+      sessionId: ownerSession,
       password: ownerPassword,
       emergencyCode: nextEmergency(),
       secrets,
@@ -376,6 +385,7 @@ describe("phase 4A recovery security", () => {
 
     const badConfirm = await confirmOwnerMfaReplacement(db, {
       ownerUserId: ownerId,
+      sessionId: ownerSession,
       password: ownerPassword,
       totp: "000000",
       secrets,
@@ -384,6 +394,7 @@ describe("phase 4A recovery security", () => {
 
     const confirmed = await confirmOwnerMfaReplacement(db, {
       ownerUserId: ownerId,
+      sessionId: ownerSession,
       password: ownerPassword,
       totp: generateTotpCode(started.secret),
       secrets,
@@ -426,6 +437,7 @@ describe("phase 4A recovery security", () => {
     await client.query(`delete from recovery_rate_events`);
     const started = await beginOwnerMfaReplacement(db, {
       ownerUserId: ownerId,
+      sessionId: ownerSession,
       password: ownerPassword,
       emergencyCode: nextEmergency(),
       secrets,
@@ -439,6 +451,7 @@ describe("phase 4A recovery security", () => {
     );
     const resumed = await beginOwnerMfaReplacement(db, {
       ownerUserId: ownerId,
+      sessionId: ownerSession,
       password: ownerPassword,
       secrets,
     });
@@ -453,6 +466,7 @@ describe("phase 4A recovery security", () => {
     expect(unusedAfter.rows[0].n).toBe(unusedBefore.rows[0].n);
     const confirmed = await confirmOwnerMfaReplacement(db, {
       ownerUserId: ownerId,
+      sessionId: ownerSession,
       password: ownerPassword,
       totp: generateTotpCode(started.secret),
       secrets,

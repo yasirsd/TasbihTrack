@@ -1,7 +1,7 @@
 "use server";
 
 import "server-only";
-import { getCurrentUser, requireUser } from "@/lib/server/session";
+import { getCurrentSessionId, getCurrentUser, requireUser } from "@/lib/server/session";
 import { readClientIp } from "@/lib/server/client-ip";
 import { getRecoveryDb, readRecoverySecrets } from "@/lib/server/recovery-db";
 import { isConfiguredOwner } from "@/lib/recovery/owner";
@@ -100,6 +100,7 @@ export async function ownerDashboardAction() {
       getRecoveryDb(),
       user.id,
       readRecoverySecrets(),
+      await getCurrentSessionId(),
     );
     if (!dashboard) return { ok: false as const, message: "Not authorized." };
     return {
@@ -161,6 +162,7 @@ export async function ownerBeginMfaReplacementAction(raw: unknown) {
     const user = await requireUser();
     return await beginOwnerMfaReplacement(getRecoveryDb(), {
       ownerUserId: user.id,
+      sessionId: await getCurrentSessionId(),
       password: parsed.data.password,
       emergencyCode: parsed.data.emergencyCode ?? "",
       secrets: readRecoverySecrets(),
@@ -179,6 +181,7 @@ export async function ownerConfirmMfaReplacementAction(raw: unknown) {
     const user = await requireUser();
     return await confirmOwnerMfaReplacement(getRecoveryDb(), {
       ownerUserId: user.id,
+      sessionId: await getCurrentSessionId(),
       password: parsed.data.password,
       totp: parsed.data.totp,
       secrets: readRecoverySecrets(),
@@ -193,6 +196,7 @@ export async function ownerCancelMfaReplacementAction() {
     const user = await requireUser();
     return await cancelOwnerMfaReplacement(getRecoveryDb(), {
       ownerUserId: user.id,
+      sessionId: await getCurrentSessionId(),
       secrets: readRecoverySecrets(),
     });
   } catch {

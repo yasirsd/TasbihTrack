@@ -169,6 +169,18 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
   };
 });
 
+/** Server-only id of the current session row. Never send this to the client. */
+export const getCurrentSessionId = cache(async (): Promise<string | null> => {
+  const jar = await cookies();
+  const raw = jar.get(COOKIE_NAME)?.value;
+  if (!raw) return null;
+  const row = await queryOne<{ id: string }>(
+    `select id from sessions where token_hash = $1 and expires_at > now() limit 1`,
+    [hashToken(raw)],
+  );
+  return row ? String(row.id) : null;
+});
+
 export async function requireUser(): Promise<AuthenticatedUser> {
   const user = await getCurrentUser();
   if (!user) throw new AuthError("Not signed in.");
