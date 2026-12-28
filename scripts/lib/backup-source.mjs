@@ -1,10 +1,13 @@
-export const APP_TABLES = Object.freeze([
+export const CORE_APP_TABLES = Object.freeze([
   "users",
   "sessions",
   "login_attempts",
   "trackers",
   "progress_entries",
   "tracker_events",
+]);
+
+export const RECOVERY_TABLES = Object.freeze([
   "account_recovery_requests",
   "account_recovery_codes",
   "account_recovery_events",
@@ -12,6 +15,27 @@ export const APP_TABLES = Object.freeze([
   "owner_emergency_codes",
   "recovery_rate_events",
 ]);
+
+export const APP_TABLES = Object.freeze([...CORE_APP_TABLES, ...RECOVERY_TABLES]);
+
+export function resolveBackupTables(presentNames) {
+  const present = [...presentNames];
+  const missingCore = CORE_APP_TABLES.filter((name) => !present.includes(name));
+  if (missingCore.length > 0) {
+    throw new Error(`Backup source is missing required tables: ${missingCore.join(", ")}.`);
+  }
+  const recoveryPresent = RECOVERY_TABLES.filter((name) => present.includes(name));
+  if (recoveryPresent.length === 0) {
+    return { tables: [...CORE_APP_TABLES], schema: "pre-0006" };
+  }
+  const missingRecovery = RECOVERY_TABLES.filter((name) => !present.includes(name));
+  if (missingRecovery.length > 0) {
+    throw new Error(
+      `Backup source is missing required tables: ${missingRecovery.join(", ")}.`,
+    );
+  }
+  return { tables: [...APP_TABLES], schema: "recovery" };
+}
 
 /**
  * Refuse unsafe production backup targets before any connection is opened.
@@ -82,12 +106,7 @@ export async function inspectBackupSource(client) {
     [APP_TABLES],
   );
   const present = tables.rows.map((row) => row.table_name);
-  const missing = APP_TABLES.filter((name) => !present.includes(name));
-  if (missing.length > 0) {
-    throw new Error(
-      `Backup source is missing required tables: ${missing.join(", ")}.`,
-    );
-  }
+  const resolved = resolveBackupTables(present);
 
   const counts = await client.query(`
     select
@@ -96,16 +115,23 @@ export async function inspectBackupSource(client) {
       (select count(*)::int from login_attempts) as login_attempts,
       (select count(*)::int from trackers) as trackers,
       (select count(*)::int from progress_entries) as entries,
-      (select count(*)::int from tracker_events) as events,
-      (select count(*)::int from account_recovery_requests) as recovery_requests,
-      (select count(*)::int from account_recovery_codes) as recovery_codes
+      (select count(*)::int from tracker_events) as events
   `);
+  const recoveryCounts =
+    resolved.schema === "recovery"
+      ? await client.query(`
+          select
+            (select count(*)::int from account_recovery_requests) as recovery_requests,
+            (select count(*)::int from account_recovery_codes) as recovery_codes
+        `)
+      : { rows: [{ recovery_requests: 0, recovery_codes: 0 }] };
 
   return {
     database: ident.rows[0].database,
     user: ident.rows[0].user,
     version: ident.rows[0].version,
-    counts: counts.rows[0],
+    schema: resolved.schema,
+    counts: { ...counts.rows[0], ...recoveryCounts.rows[0] },
   };
 }
 
@@ -129,14 +155,19 @@ export function inspectCustomDumpListing(listing) {
   if (!text.trim()) {
     throw new Error("Dump table of contents is empty.");
   }
-  const missing = APP_TABLES.filter((table) => {
+  const present = APP_TABLES.filter((table) => {
     const pattern = new RegExp(`\\bTABLE public ${table}\\b`);
-    return !pattern.test(text);
+    return pattern.test(text);
   });
-  if (missing.length > 0) {
-    throw new Error(`Dump is missing required tables: ${missing.join(", ")}.`);
+  try {
+    return resolveBackupTables(present);
+  } catch (err) {
+    throw new Error(
+      err instanceof Error
+        ? err.message.replace("Backup source", "Dump")
+        : "Dump is missing required tables.",
+    );
   }
-  return { tables: [...APP_TABLES] };
 }
 
 /**

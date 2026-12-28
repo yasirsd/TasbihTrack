@@ -30,6 +30,7 @@ import {
   assertOwnerProductionTarget,
   inspectCustomDumpListing,
   redactSecrets,
+  resolveBackupTables,
 } from "./lib/backup-source.mjs";
 import {
   formatTargetBanner,
@@ -60,7 +61,15 @@ async function writeCopyDump(client, outfile) {
     "-- 1011 Tracker logical dump (COPY fallback because pg_dump was not found)\n",
     "begin;\n",
   ];
-  for (const table of APP_TABLES) {
+  const present = await client.query(
+    `select table_name
+       from information_schema.tables
+      where table_schema = 'public'
+        and table_name = any($1::text[])`,
+    [APP_TABLES],
+  );
+  const tables = resolveBackupTables(present.rows.map((row) => row.table_name)).tables;
+  for (const table of tables) {
     const cols = await client.query(
       `select column_name
          from information_schema.columns

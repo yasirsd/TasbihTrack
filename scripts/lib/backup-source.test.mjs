@@ -77,6 +77,19 @@ describe("owner production backup guards", () => {
     expect(inspectCustomDumpListing(listing).tables).toHaveLength(12);
   });
 
+  it("accepts a pre-0006 dump listing that contains only the original application tables", () => {
+    const listing = [
+      "215; 1259 16385 TABLE public users postgres",
+      "216; 1259 16390 TABLE public sessions postgres",
+      "217; 1259 16395 TABLE public login_attempts postgres",
+      "218; 1259 16400 TABLE public trackers postgres",
+      "219; 1259 16405 TABLE public progress_entries postgres",
+      "220; 1259 16410 TABLE public tracker_events postgres",
+    ].join("\n");
+    expect(inspectCustomDumpListing(listing).tables).toHaveLength(6);
+    expect(inspectCustomDumpListing(listing).schema).toBe("pre-0006");
+  });
+
   it("refuses a dump listing that is missing an application table", () => {
     expect(() =>
       inspectCustomDumpListing("215; 1259 16385 TABLE public users postgres"),
