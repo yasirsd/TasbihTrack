@@ -33,4 +33,13 @@ describe("local database command guards", () => {
     expect(source).not.toMatch(/--dbname", secretsUrl/);
     expect(source).not.toMatch(/--dbname", url/);
   });
+
+  it("uses native pg_dump password prompting for production", () => {
+    const source = fs.readFileSync(new URL("../db-backup.mjs", import.meta.url), "utf8");
+    expect(source).toMatch(/"--password"/);
+    expect(source).toMatch(/delete env\.PGPASSWORD/);
+    expect(source).not.toMatch(/Supabase database password/);
+    expect(source).not.toMatch(/inspectProductionTarget/);
+    expect(source).not.toMatch(/new Client\(/);
+  });
 });

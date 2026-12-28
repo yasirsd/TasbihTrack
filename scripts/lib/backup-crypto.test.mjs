@@ -19,7 +19,20 @@ describe("backup encryption", () => {
     expect(decryptFile(enc, "correct-horse-battery").toString("utf8")).toBe(
       "synthetic-backup-bytes",
     );
-    expect(() => decryptFile(enc, "wrong-passphrase")).toThrow();
+    expect(() => decryptFile(enc, "wrong-passphrase")).toThrow(
+      /Archive authentication failed/,
+    );
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("round-trips a passphrase with spaces and special characters", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "1011-backup-"));
+    const plain = path.join(dir, "sample.dump");
+    const enc = path.join(dir, "sample.dump.enc");
+    const passphrase = "Correct Horse  battery!#1";
+    fs.writeFileSync(plain, "synthetic-backup-bytes");
+    encryptFile(plain, enc, passphrase);
+    expect(decryptFile(enc, passphrase).toString("utf8")).toBe("synthetic-backup-bytes");
     fs.rmSync(dir, { recursive: true, force: true });
   });
 

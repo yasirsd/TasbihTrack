@@ -1,0 +1,17 @@
+{
+  "project": "tasbihtrack-db",
+  "projectRef": "YOUR_PROJECT_REF",
+  "preferredMode": "session-pooler",
+  "direct": {
+    "host": "db.YOUR_PROJECT_REF.supabase.co",
+    "port": 5432,
+    "database": "postgres",
+    "user": "postgres"
+  },
+  "sessionPooler": {
+    "host": "YOUR_SESSION_POOLER_HOST",
+    "port": 5432,
+    "database": "postgres",
+    "user": "postgres.YOUR_PROJECT_REF"
+  }
+}

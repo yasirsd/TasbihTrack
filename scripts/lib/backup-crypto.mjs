@@ -70,7 +70,17 @@ export function decryptFile(encryptedPath, passphrase) {
   const key = deriveBackupKey(passphrase, salt);
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  try {
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  } catch (err) {
+    const message = err?.message ?? String(err);
+    if (/unsupported state|unable to authenticate data|bad decrypt/i.test(message)) {
+      throw new Error(
+        "Archive authentication failed. The passphrase did not unlock this archive, or the archive is damaged.",
+      );
+    }
+    throw err;
+  }
 }
 
 /**
