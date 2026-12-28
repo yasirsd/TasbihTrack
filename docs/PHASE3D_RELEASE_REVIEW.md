@@ -1,10 +1,10 @@
 # 1011 Tracker · Phase 3D release review
 
-28 December 2026 · Production release authorized after restore verification
+28 December 2026 · Production release live
 
 ## Decision
 
-GO for `git push origin main`. The owner completed production backup `1011-prod-20261228-111707.dump.enc` and independent isolated restore: users=8, trackers=36, entries=520, events=170. The disposable restore database was dropped. `tasbihtrack_dev` was not modified. Check 11 remains a deferred cosmetic leftover. Production data was not modified. The first archive and the accidental local archive remain untouched.
+Released. `origin/main` is `e1104a058d6c44fb24d48c90eedd8b9070f05021`. Vercel production deployment `8895886318` succeeded. `https://tasbih-track.vercel.app/` serves the sign-in page, protected routes redirect to `/`, `/sw.js` is `1011-v8`, and function responses use `bom1`. Rollback reference: GitHub deployment `8876924281`, SHA `17da9dd`. Check 11 remains a deferred cosmetic leftover. Production data was not modified.
 
 ## Recovery
 
@@ -159,6 +159,16 @@ The agent did not open, decrypt, restore, overwrite or delete any production arc
 
 Known non-blocking limitations remain: large-account History still transfers about 4.28 MB, throttled interaction feedback exceeds 100 ms, physical installed-device checks are pending, and the Zod advisory remains.
 
-## Next action
+## Production verification
 
-Push `main` to `origin/main`, then verify the Vercel production deployment, Mumbai `bom1` execution, public routes, service worker and manifest. Record the previous production deployment as the rollback reference.
+- Published commit: `e1104a058d6c44fb24d48c90eedd8b9070f05021`
+- GitHub production deployment: `8895886318`, success, 28 December 2026 05:58:41Z
+- Production URL: `https://tasbih-track.vercel.app/`
+- Function region: `x-vercel-id` `bom1::bom1`
+- `/` returned 200 with the sign-in form
+- Signed-out `/app`, `/app/dashboard`, `/app/history`, `/app/profile`, `/app/insights` and a tracker URL returned 307 to `/`
+- `/sw.js` returned 200 with `1011-v8`
+- `/manifest.webmanifest` returned 200
+- Rollback deployment: `8876924281`, SHA `17da9ddbb96e7b03a1abd957a484b7e67a461e91`
+
+Phase 4 starts with owner review of the forgot-password recovery design. No Phase 4 implementation is authorized by this release.
