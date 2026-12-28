@@ -238,7 +238,7 @@ Tooling and docs: `package.json`, `package-lock.json`, `.env.example`, `scripts/
 1. `b859ab3` Add additive account recovery schema and local verification.
 2. `190293d` Implement owner-assisted recovery, MFA, and persistent rate limits.
 3. `1a436a3` Add mobile recovery screens and owner Account Management.
-4. Review, status, screenshots and environment notes follow in the next local commit.
+4. `c36dd77` Record the Phase 4 recovery review, screenshots, and local handoff.
 
 Nothing in this phase is pushed.
 
