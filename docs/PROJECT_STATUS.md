@@ -1,20 +1,20 @@
 # 1011 Tracker status · 28 December 2026
 
-**Phase 3D production release is live.** Start with [the Phase 3D review](PHASE3D_RELEASE_REVIEW.md), [standalone HTML](PHASE3D_RELEASE_REVIEW.html), [Phase 3 performance review](PHASE3_PERFORMANCE_REVIEW.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
+**Phase 4 account recovery is implemented locally and is NO-GO for production.** Start with [the Phase 4 review](PHASE4_ACCOUNT_RECOVERY.md), [standalone HTML](PHASE4_ACCOUNT_RECOVERY.html), [Phase 3D release review](PHASE3D_RELEASE_REVIEW.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
 
 | Phase | Verified position |
 | --- | --- |
 | 1 | Investigation documented. Historical live observations were not rechecked. |
 | 2 | Dedicated synthetic Postgres, encrypted logical restore and local Chrome matrix verified. No historical browser baseline. |
-| 3 | Local performance certification remains the 27 December evidence, rechecked on 28 December. 296 tests passed. Large-account History still transfers about 4.28 MB. Throttled feedback still exceeds 100 ms. |
-| 3D | Released to production at `e1104a058d6c44fb24d48c90eedd8b9070f05021`. Owner restore PASS. Vercel deployment `8895886318` succeeded. Functions executed in `bom1`. Check 11 remains deferred. |
-| 4 | Recovery design only. Awaiting owner review before implementation. |
+| 3 | Local performance certification remains the 27 December evidence, rechecked on 28 December after Phase 4. 312 tests passed. Large-account History still transfers about 4.28 MB. Throttled feedback still exceeds 100 ms. |
+| 3D | Released to production at `abf9e4c6abc906b64a3c33ae216a6b3a6699005f`. Owner restore PASS. Mumbai `bom1` execution confirmed. |
+| 4 | Owner-assisted recovery implemented locally. Awaiting owner review before any production migration, provisioning, push or deploy. |
 | 5 | Import preflight, offline retention and account checks in place. Runtime audit still flags Zod. |
 | 6 | Group requirements recorded. No implementation. |
 | 7 | Production release is live. Installed-device certification remains outstanding. |
 
 ## Resume after interruption
 
-Capture branch, status, refs, reflogs and untracked files before any refresh. Compare against the recovery section and git log since 17da9dd. Preserve .local evidence privately. The modified tsconfig.tsbuildinfo and nine scripts/_phase3-* scratch probes were inherited. Do not stage them with application changes. Reuse the existing cluster after verifying the three synthetic accounts. Do not reseed to reproduce original counts. Run targeted gates, then follow AGENTS.md.
+Capture branch, status, refs, reflogs and untracked files before any refresh. Compare against the recovery section and git log since abf9e4c. Preserve .local evidence privately. The modified tsconfig.tsbuildinfo and nine scripts/_phase3-* scratch probes were inherited. Do not stage them with application changes. Reuse the existing cluster after verifying the three synthetic bench accounts. Local recovery validation may also use recowner and recuser. Do not reseed to reproduce original counts. Run targeted gates, then follow AGENTS.md.
 
-Production is live at `https://tasbih-track.vercel.app/` on commit `e1104a0`. Rollback reference: GitHub deployment `8876924281`, SHA `17da9dd`. Phase 4 remains design-only until owner review.
+Production remains the previously released `abf9e4c` baseline until the owner authorizes a Phase 4 release. Do not apply migration 0006, provision a real owner, push or deploy without new express authorization.

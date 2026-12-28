@@ -191,6 +191,8 @@ This Phase 2B session did **not** take a dump and did **not** run a restore dril
 - Do not open dumps in the editor during agent sessions.
 - JSON exports from the app are secondary and incomplete.
 - If a dump is ever exposed, rotate the database password and `SESSION_SECRET`, and ask users to change passwords.
+- Phase 4 dumps also contain recovery-code digests, authenticator ciphertext, emergency-code digests and rate-limit hashes. After a restore, rotate `TASBIHTRACK_RECOVERY_SECRET` so previously active recovery codes cannot be reused. Keep `TASBIHTRACK_MFA_SECRET` unchanged unless the owner will re-enroll the authenticator.
+- Production recovery also needs server-only `TASBIHTRACK_RECOVERY_SECRET`, `TASBIHTRACK_MFA_SECRET` and `TASBIHTRACK_APP_OWNER_USER_ID`. Never expose those names through `NEXT_PUBLIC_` variables.
 
 ### C.6 Immediate owner action
 

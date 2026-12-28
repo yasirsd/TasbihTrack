@@ -8,7 +8,14 @@ export async function prepareLocal(...ports) {
   }
   const db = await connectLocal();
   try {
-    const result = await db.query("select count(*) = 3 and bool_and(username_normalized in ('bench_small','bench_medium','bench_large')) ok from users");
+    const result = await db.query(`
+      select
+        count(*) filter (where username_normalized in ('bench_small','bench_medium','bench_large')) = 3
+        and bool_and(username_normalized in (
+          'bench_small','bench_medium','bench_large','recowner','recuser'
+        )) as ok
+      from users
+    `);
     if (!result.rows[0].ok) throw new Error("Unexpected synthetic dataset");
   } finally {
     await db.end();

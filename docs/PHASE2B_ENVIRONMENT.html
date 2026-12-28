@@ -130,6 +130,7 @@
         <li>Retain 7 daily, 4 weekly, and 3 monthly encrypted archives.</li>
         <li>Restore-test only on an isolated database. Never restore into production as a drill.</li>
         <li>Treat dumps as secrets: they contain password hashes and personal Dhikr history.</li>
+        <li>Phase 4 dumps also contain recovery-code digests, authenticator ciphertext and emergency-code digests. After a restore, rotate TASBIHTRACK_RECOVERY_SECRET so previously active recovery codes cannot be reused. Keep TASBIHTRACK_MFA_SECRET unchanged unless the owner will re-enroll the authenticator. Production recovery also needs server-only TASBIHTRACK_APP_OWNER_USER_ID.</li>
       </ol>
       <p>No dump or restore drill was performed in this session. JSON export remains incomplete because journey events are omitted.</p>
     </section>
