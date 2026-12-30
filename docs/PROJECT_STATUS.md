@@ -1,6 +1,6 @@
-# 1011 Tracker status · 28 December 2026
+# 1011 Tracker status · 30 December 2026
 
-**Phase 4B release preflight passed locally. Production remains stopped pending owner authorization.** Start with [the Phase 4B preflight](PHASE4B_RELEASE_PREFLIGHT.md), [standalone HTML](PHASE4B_RELEASE_PREFLIGHT.html), [production migration guide](PHASE4B_PRODUCTION_MIGRATION_GUIDE.md), [Phase 4A review](PHASE4_ACCOUNT_RECOVERY.md), [Phase 3D release review](PHASE3D_RELEASE_REVIEW.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
+**Phase 4B release preflight passed locally, including the recovery sequence privilege correction. Production remains stopped pending owner authorization.** Start with [the Phase 4B preflight](PHASE4B_RELEASE_PREFLIGHT.md), [standalone HTML](PHASE4B_RELEASE_PREFLIGHT.html), [production migration guide](PHASE4B_PRODUCTION_MIGRATION_GUIDE.md), [Phase 4A review](PHASE4_ACCOUNT_RECOVERY.md), [Phase 3D release review](PHASE3D_RELEASE_REVIEW.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
 
 | Phase | Verified position |
 | --- | --- |
@@ -10,7 +10,7 @@
 | 3D | Released to production at `abf9e4c6abc906b64a3c33ae216a6b3a6699005f`. Owner restore PASS. Mumbai `bom1` execution confirmed. |
 | 4 | Owner-assisted recovery implemented locally. |
 | 4A | Authenticator replacement, security verification, UI refinement and backup compatibility verified locally. 324 tests passed. Owner accepted the implementation and UI for release preparation. |
-| 4B | Offline reset browser scenario, session-bound authenticator replacement and migration rehearsal passed locally. 338 tests passed. Next step is an owner-authorized production backup. |
+| 4B | Offline reset, authenticator replacement, migration rehearsal and the recovery-sequence privilege correction passed locally. Next step is an owner-authorized production backup. |
 | 5 | Import preflight, offline retention and account checks in place. Runtime audit still flags Zod. |
 | 6 | Group requirements recorded. No implementation. |
 | 7 | Production release is live. Installed-device certification remains outstanding. |

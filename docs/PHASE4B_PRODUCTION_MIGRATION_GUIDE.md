@@ -1,6 +1,6 @@
 # 1011 Tracker · Production migration guide for account recovery
 
-28 December 2026 · Owner-operated · Not yet authorized
+30 December 2026 · Owner-operated · Not yet authorized
 
 This guide moves production from migrations `0001`–`0005` to `0007`. Each production step needs the owner's separate authorization. Nothing in this guide has been run against production.
 
@@ -41,7 +41,9 @@ Run each file separately in the Supabase SQL Editor.
 
 `docs/sql/verify-recovery-migration.sql`
 
-- Checks 1–12 must show `READY_FOR_MIGRATION`.
+- Checks 1–12, 17 and 18 must show `READY_FOR_MIGRATION`.
+- Check 17, recovery sequence ownership, must be 0 before migration.
+- Check 18, Data API and PUBLIC privileges on the recovery sequence, must be 0.
 - Write down the four aggregate counts in checks 13–16. Compare them with the counts from the fresh backup's isolated restore.
 
 ## 3. Post-migration read-only verification
@@ -49,7 +51,9 @@ Run each file separately in the Supabase SQL Editor.
 Run both files again before deploying.
 
 - `docs/sql/verify-schema-summary.sql`: checks 1–9 and 12 PASS. Checks 10 and 11 unchanged from before migration.
-- `docs/sql/verify-recovery-migration.sql`: checks 1–12 show `MIGRATION_VERIFIED`.
+- `docs/sql/verify-recovery-migration.sql`: checks 1–12, 17 and 18 show `MIGRATION_VERIFIED`.
+- Check 17 must be 1. The sequence owned by `recovery_rate_events.id` is present.
+- Check 18 must be 0. `anon`, `authenticated` and `PUBLIC` have no effective privileges on that sequence.
 - Checks 13–16 should match the values recorded before migration. A small increase is possible if someone recorded progress. Any decrease is a stop condition.
 
 Run this verification before the new application is deployed. After deployment, recovery activity creates rows and check 12 of this file will no longer be zero.
@@ -77,7 +81,11 @@ Run this verification before the new application is deployed. After deployment, 
 | Recovery RLS policies | 0 | 0 |
 | Data API grants on recovery tables | 0 | 0 |
 | Recovery rows | 0 | 0 |
+| Sequence owned by `recovery_rate_events.id` | 0 | 1 |
+| Data API and PUBLIC privileges on that sequence | 0 | 0 |
 | Tables in an encrypted backup | 6 | 12 |
+
+Migration `0006` revokes privileges only on the sequence owned by `public.recovery_rate_events.id`. It resolves that sequence with `pg_get_serial_sequence`. Unrelated sequences and their grants are left unchanged. The database owner can still insert recovery rate-limit events.
 
 ## 5. Required owner environment variables
 
@@ -154,7 +162,7 @@ Passwords that were reset before rollback remain the new passwords.
 - Backup integrity or the isolated restoration fails.
 - Any pre-migration check differs from section 2, including any existing recovery table.
 - `0006` or `0007` reports an error. Do not continue to the next step.
-- Any post-migration check differs from section 3, or a core aggregate count decreases.
+- Any post-migration check differs from section 3, the recovery sequence is missing, API or PUBLIC privileges remain on that sequence, or a core aggregate count decreases.
 - The owner lookup returns anything other than exactly one expected row.
 - A secret or the owner UUID is exposed. Rotate the exposed secret before continuing.
 - The deployment fails, the region is not `bom1`, or sign-in or progress recording breaks.

@@ -63,6 +63,41 @@ facts as (
          coalesce((select sum((xpath('/table/row/n/text()', query_to_xml(
              format('select count(*) as n from public.%I', t.relname), false, false, '')))[1]::text::int)
            from recovery_tables t), 0)::int, 0, 0
+  union all select 17, 'Recovery rate sequence owned by recovery_rate_events.id',
+         (
+           select count(*)::int
+             from pg_class seq
+             join pg_namespace n on n.oid = seq.relnamespace
+             join pg_depend d on d.objid = seq.oid and d.deptype in ('a', 'i')
+             join pg_class tbl on tbl.oid = d.refobjid
+             join pg_namespace tn on tn.oid = tbl.relnamespace
+             join pg_attribute a on a.attrelid = tbl.oid and a.attnum = d.refobjsubid
+            where seq.relkind = 'S'
+              and n.nspname = 'public'
+              and tn.nspname = 'public'
+              and tbl.relname = 'recovery_rate_events'
+              and a.attname = 'id'
+              and not a.attisdropped
+         ), 0, 1
+  union all select 18, 'Data API and PUBLIC privileges on recovery sequence',
+         (
+           select count(*)::int
+             from pg_class seq
+             join pg_depend d on d.objid = seq.oid and d.deptype in ('a', 'i')
+             join pg_class tbl on tbl.oid = d.refobjid
+             join pg_namespace tn on tn.oid = tbl.relnamespace
+             join pg_attribute a on a.attrelid = tbl.oid and a.attnum = d.refobjsubid
+             cross join (
+               values ('anon'), ('authenticated'), ('public')
+             ) as r(rolname)
+            where seq.relkind = 'S'
+              and tn.nspname = 'public'
+              and tbl.relname = 'recovery_rate_events'
+              and a.attname = 'id'
+              and not a.attisdropped
+              and (r.rolname = 'public' or exists (select 1 from pg_roles where rolname = r.rolname))
+              and has_sequence_privilege(r.rolname, seq.oid, 'USAGE, SELECT, UPDATE')
+         ), 0, 0
 ),
 stage as (
   select case

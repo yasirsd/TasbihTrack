@@ -9,9 +9,9 @@ pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;ov
 </style>
 <main>
 <header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 4B<br>Release preflight</h1></header>
-<p>28 December 2026 · Final local release preflight · Synthetic accounts only</p>
+<p>30 December 2026 · Final local release preflight · Synthetic accounts only</p>
 <h2><span class="num">01</span>Decision</h2>
-<p><strong>Locally ready. Production remains stopped pending owner authorization.</strong> The offline password-reset scenario, authenticator replacement checks, migration rehearsal and release gates passed on the isolated local database and a local production build. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.</p>
+<p><strong>Locally ready. Production remains stopped pending owner authorization.</strong> The offline password-reset scenario, authenticator replacement checks, migration rehearsal and release gates passed on the isolated local database and a local production build. A later owner review required one migration safety correction, recorded below. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.</p>
 <p>The owner-operated steps are in the <a href="PHASE4B_PRODUCTION_MIGRATION_GUIDE.md">production migration guide</a>.</p>
 <h2><span class="num">02</span>Offline password-reset verification</h2>
 <p><code>node scripts/phase4b-offline-reset.mjs</code> drives headless Chrome at 390×844 against a local <code>next start</code> build and the isolated PostgreSQL 17 cluster. User A is synthetic <code>recuser</code>, user B is <code>bench_small</code>, and the owner is <code>recowner</code>. The reset and owner steps run in separate browser contexts through the normal application screens. The final run passed all 33 checks.</p>
@@ -42,9 +42,21 @@ pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;ov
 <tr><td>Warning</td><td>Shown before Start replacement and during setup</td></tr></table></div>
 <p><code>lib/recovery/mfa-replacement.integration.test.ts</code> adds 13 tests. The browser scenario also checks the warning, the other-session notice, resume, cancellation and confirmation.</p>
 <h2><span class="num">04</span>Migration preflight</h2>
-<p>The sequence is <code>0006_account_recovery.sql</code> followed by <code>0007_owner_mfa_replacement.sql</code>. <code>node scripts/verify-recovery-migration.mjs</code> rehearsed it on a disposable database. <code>0007</code> before <code>0006</code> is refused. The new read-only <code>docs/sql/verify-recovery-migration.sql</code> reports <code>READY_FOR_MIGRATION</code> before and <code>MIGRATION_VERIFIED</code> after, with 6 recovery tables, 42 columns, 19 constraints, 18 indexes, 2 triggers and 2 replacement columns. Core aggregate counts were unchanged.</p>
-<h2><span class="num">05</span>Release reconciliation</h2>
-<div class="grid"><table><tr><th>Item</th><th>Status</th></tr><tr><td>Local HEAD before this report</td><td><code>0e53cac</code> on <code>main</code></td></tr>
+<p>The sequence is <code>0006_account_recovery.sql</code> followed by <code>0007_owner_mfa_replacement.sql</code>. <code>node scripts/verify-recovery-migration.mjs</code> rehearsed it on a disposable database. <code>0007</code> before <code>0006</code> is refused. The read-only <code>docs/sql/verify-recovery-migration.sql</code> reports <code>READY_FOR_MIGRATION</code> before and <code>MIGRATION_VERIFIED</code> after.</p>
+<h2><span class="num">05</span>Recovery sequence privilege correction</h2>
+<p>Owner review found that <code>0006</code> revoked privileges on every sequence in schema <code>public</code>. That scope was wider than the recovery tables.</p>
+<p><code>0006</code> now resolves the sequence owned by <code>public.recovery_rate_events.id</code> with <code>pg_get_serial_sequence</code> and revokes privileges on that sequence only. It revokes from <code>PUBLIC</code>, and from <code>anon</code> and <code>authenticated</code> when those roles exist. Unrelated sequences keep their grants. The database owner can still insert recovery rate-limit events.</p>
+<div class="grid"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Pre-migration stage</td><td><code>READY_FOR_MIGRATION</code>. Sequence ownership 0</td></tr>
+<tr><td><code>0007</code> before <code>0006</code></td><td>Refused</td></tr>
+<tr><td>After <code>0006</code> and <code>0007</code></td><td><code>MIGRATION_VERIFIED</code>. 6 tables, 42 columns, 19 constraints, 18 indexes, 2 triggers, 2 replacement columns</td></tr>
+<tr><td>Recovery sequence</td><td>Owned by <code>recovery_rate_events.id</code>. <code>anon</code>, <code>authenticated</code> and <code>PUBLIC</code> have no effective privileges</td></tr>
+<tr><td>Unrelated sequence and <code>login_attempts</code> sequence</td><td>Existing grants unchanged after <code>0006</code>, <code>0007</code> and reapplication</td></tr>
+<tr><td>Database owner insert</td><td>Recovery rate-limit insert succeeded</td></tr>
+<tr><td>Core aggregates</td><td>Unchanged</td></tr>
+<tr><td>Reapplication</td><td>Safe</td></tr>
+<tr><td>Backup and restore</td><td>Pre-0006 restore 6 tables. Post-0007 restore 12 tables</td></tr></table></div>
+<h2><span class="num">06</span>Release reconciliation</h2>
+<div class="grid"><table><tr><th>Item</th><th>Status</th></tr><tr><td>Local HEAD before this correction report</td><td><code>a43d4fa</code> on <code>main</code></td></tr>
 <tr><td><code>origin/main</code> and GitHub <code>main</code></td><td><code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code></td></tr>
 <tr><td>Working tree</td><td>Only the inherited <code>tsconfig.tsbuildinfo</code> change and eleven untracked scratch files remain</td></tr>
 <tr><td>Staged files</td><td>None</td></tr>
@@ -53,17 +65,18 @@ pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;ov
 <tr><td>Isolated restore readiness</td><td>Disposable <code>tasbihtrack_restore_*</code> databases on the local cluster; pre-0006 and post-0007 restores pass</td></tr>
 <tr><td>Rollback reference</td><td>Commit <code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code>, GitHub production deployment <code>8895923588</code></td></tr></table></div>
 <p>Commits awaiting push, oldest first:</p>
-<ol><li><code>b859ab3</code> Add additive account recovery schema and local verification.</li><li><code>190293d</code> Implement owner-assisted recovery, MFA, and persistent rate limits.</li><li><code>1a436a3</code> Add mobile recovery screens and owner Account Management.</li><li><code>c36dd77</code> Record the Phase 4 recovery review, screenshots, and local handoff.</li><li><code>57a351e</code> Record the Phase 4 review commit in the recovery handoff.</li><li><code>5756932</code> Add owner authenticator replacement and recovery security coverage.</li><li><code>8f0001a</code> Refine Account Management and public recovery screens.</li><li><code>45b9664</code> Allow encrypted backups before and after the recovery schema.</li><li><code>89a4391</code> Record the Phase 4A recovery review and masked screenshots.</li><li><code>9739837</code> Bind pending authenticator replacement to its session and expire it.</li><li><code>0e53cac</code> Clear stale account snapshots after session revocation and verify offline reset.</li></ol>
-<p>This report, the migration guide and the migration preflight follow in one documentation commit.</p>
-<h2><span class="num">06</span>Final gates</h2>
+<ol><li><code>b859ab3</code> Add additive account recovery schema and local verification.</li><li><code>190293d</code> Implement owner-assisted recovery, MFA, and persistent rate limits.</li><li><code>1a436a3</code> Add mobile recovery screens and owner Account Management.</li><li><code>c36dd77</code> Record the Phase 4 recovery review, screenshots, and local handoff.</li><li><code>57a351e</code> Record the Phase 4 review commit in the recovery handoff.</li><li><code>5756932</code> Add owner authenticator replacement and recovery security coverage.</li><li><code>8f0001a</code> Refine Account Management and public recovery screens.</li><li><code>45b9664</code> Allow encrypted backups before and after the recovery schema.</li><li><code>89a4391</code> Record the Phase 4A recovery review and masked screenshots.</li><li><code>9739837</code> Bind pending authenticator replacement to its session and expire it.</li><li><code>0e53cac</code> Clear stale account snapshots after session revocation and verify offline reset.</li><li><code>a43d4fa</code> Record the Phase 4B release preflight and production migration guide.</li></ol>
+<p>The sequence privilege correction follows in one further local commit.</p>
+<h2><span class="num">07</span>Final gates</h2>
 <div class="grid"><table><tr><th>Gate</th><th>Result</th></tr><tr><td><code>npm test</code></td><td>338 passed, 42 files</td></tr>
 <tr><td>Typecheck, lint, SQL lint, avatars</td><td>Pass</td></tr>
 <tr><td>Production build</td><td>Pass. Profile 14.1 kB / 189 kB</td></tr>
 <tr><td><code>db:verify</code></td><td>Pass. Check 13 UNKNOWN, expected locally</td></tr>
 <tr><td><code>db:verify:summary</code> and fixture tests</td><td>Pass. Check 7 WARNING and check 10 UNKNOWN, expected locally</td></tr>
-<tr><td>Synthetic backup and isolated restore</td><td>Pass. <code>1011-local-20261228-130915.dump.enc</code>, users=5, trackers=39, entries=18395, events=290</td></tr>
+<tr><td>Synthetic backup and isolated restore</td><td>Pass. <code>1011-local-20261230-111708.dump.enc</code>, users=5, trackers=39, entries=18470, events=290</td></tr>
+<tr><td>Recovery migration rehearsal</td><td>Pass, including sequence ownership, privilege and unrelated-grant checks</td></tr>
 <tr><td>Benchmark, payload breakdown, offline PWA</td><td>Pass</td></tr>
-<tr><td>Browser performance</td><td>Pass on the final build</td></tr>
+<tr><td>Browser performance</td><td>Pass</td></tr>
 <tr><td><code>npm audit --omit=dev</code></td><td>1 high Zod advisory, unchanged</td></tr>
 <tr><td><code>npm audit</code></td><td>17 findings: 9 moderate, 3 high, 5 critical, unchanged</td></tr></table></div>
 <p>Local production build, median of 3 samples for synthetic <code>bench_large</code>.</p>
@@ -73,9 +86,9 @@ pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;ov
 <tr><td>Progress visual feedback</td><td>55 ms</td><td>56 ms</td></tr>
 <tr><td>Throttled visual feedback</td><td>117 ms</td><td>116 ms</td></tr></table></div>
 <p>An earlier performance run timed out while priming the throttled large-account dashboard. Snapshot cleanup was then moved off the startup path, and the final run passed.</p>
-<h2><span class="num">07</span>Limitations</h2>
+<h2><span class="num">08</span>Limitations</h2>
 <ul><li>All verification is local and synthetic. Production schema state was last observed during the Phase 3D release.</li><li>Offline mode was emulated in headless Chrome. Installed-device certification remains outstanding.</li><li>Pending offline writes remain stored on a shared device until their owner signs in again. Other accounts cannot see or sync them through the application.</li><li>The Zod advisory, the 6-character password minimum and the deferred production avatar leftover remain.</li></ul>
-<h2><span class="num">08</span>First owner-operated production step</h2>
+<h2><span class="num">09</span>First owner-operated production step</h2>
 <p>After separate authorization, the owner runs <code>npm.cmd run db:backup:production</code> from the repository root with the local PostgreSQL cluster running, and confirms a new <code>1011-prod-*.dump.enc</code> archive with passing integrity and isolated restoration.</p>
 </main>
 </html>

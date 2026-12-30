@@ -1,10 +1,10 @@
 # 1011 Tracker · Phase 4B release preflight
 
-28 December 2026 · Final local release preflight · Synthetic accounts only
+30 December 2026 · Final local release preflight · Synthetic accounts only
 
 ## Decision
 
-**Locally ready. Production remains stopped pending owner authorization.** The offline password-reset scenario, authenticator replacement checks, migration rehearsal and release gates passed on the isolated local database and a local production build. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.
+**Locally ready. Production remains stopped pending owner authorization.** The offline password-reset scenario, authenticator replacement checks, migration rehearsal and release gates passed on the isolated local database and a local production build. A later owner review required one migration safety correction, recorded below. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.
 
 The owner-operated steps are in the [production migration guide](PHASE4B_PRODUCTION_MIGRATION_GUIDE.md).
 
@@ -52,13 +52,31 @@ The review confirmed four issues: pending replacement never expired, any owner s
 
 ## Migration preflight
 
-The sequence is `0006_account_recovery.sql` followed by `0007_owner_mfa_replacement.sql`. `node scripts/verify-recovery-migration.mjs` rehearsed it on a disposable database. `0007` before `0006` is refused. The new read-only `docs/sql/verify-recovery-migration.sql` reports `READY_FOR_MIGRATION` before and `MIGRATION_VERIFIED` after, with 6 recovery tables, 42 columns, 19 constraints, 18 indexes, 2 triggers and 2 replacement columns. Core aggregate counts were unchanged.
+The sequence is `0006_account_recovery.sql` followed by `0007_owner_mfa_replacement.sql`. `node scripts/verify-recovery-migration.mjs` rehearsed it on a disposable database. `0007` before `0006` is refused. The read-only `docs/sql/verify-recovery-migration.sql` reports `READY_FOR_MIGRATION` before and `MIGRATION_VERIFIED` after.
+
+## Recovery sequence privilege correction
+
+Owner review found that `0006` revoked privileges on every sequence in schema `public`. That scope was wider than the recovery tables.
+
+`0006` now resolves the sequence owned by `public.recovery_rate_events.id` with `pg_get_serial_sequence` and revokes privileges on that sequence only. It revokes from `PUBLIC`, and from `anon` and `authenticated` when those roles exist. Unrelated sequences keep their grants. The database owner can still insert recovery rate-limit events.
+
+| Check | Result |
+| --- | --- |
+| Pre-migration stage | `READY_FOR_MIGRATION`. Sequence ownership 0 |
+| `0007` before `0006` | Refused |
+| After `0006` and `0007` | `MIGRATION_VERIFIED`. 6 tables, 42 columns, 19 constraints, 18 indexes, 2 triggers, 2 replacement columns |
+| Recovery sequence | Owned by `recovery_rate_events.id`. `anon`, `authenticated` and `PUBLIC` have no effective privileges |
+| Unrelated sequence and `login_attempts` sequence | Existing grants unchanged after `0006`, `0007` and reapplication |
+| Database owner insert | Recovery rate-limit insert succeeded |
+| Core aggregates | Unchanged |
+| Reapplication | Safe |
+| Backup and restore | Pre-0006 restore 6 tables. Post-0007 restore 12 tables |
 
 ## Release reconciliation
 
 | Item | Status |
 | --- | --- |
-| Local HEAD before this report | `0e53cac` on `main` |
+| Local HEAD before this correction report | `a43d4fa` on `main` |
 | `origin/main` and GitHub `main` | `abf9e4c6abc906b64a3c33ae216a6b3a6699005f` |
 | Working tree | Only the inherited `tsconfig.tsbuildinfo` change and eleven untracked scratch files remain |
 | Staged files | None |
@@ -80,8 +98,9 @@ Commits awaiting push, oldest first:
 9. `89a4391` Record the Phase 4A recovery review and masked screenshots.
 10. `9739837` Bind pending authenticator replacement to its session and expire it.
 11. `0e53cac` Clear stale account snapshots after session revocation and verify offline reset.
+12. `a43d4fa` Record the Phase 4B release preflight and production migration guide.
 
-This report, the migration guide and the migration preflight follow in one documentation commit.
+The sequence privilege correction follows in one further local commit.
 
 ## Final gates
 
@@ -92,9 +111,10 @@ This report, the migration guide and the migration preflight follow in one docum
 | Production build | Pass. Profile 14.1 kB / 189 kB |
 | `db:verify` | Pass. Check 13 UNKNOWN, expected locally |
 | `db:verify:summary` and fixture tests | Pass. Check 7 WARNING and check 10 UNKNOWN, expected locally |
-| Synthetic backup and isolated restore | Pass. `1011-local-20261228-130915.dump.enc`, users=5, trackers=39, entries=18395, events=290 |
+| Synthetic backup and isolated restore | Pass. `1011-local-20261230-111708.dump.enc`, users=5, trackers=39, entries=18470, events=290 |
+| Recovery migration rehearsal | Pass, including sequence ownership, privilege and unrelated-grant checks |
 | Benchmark, payload breakdown, offline PWA | Pass |
-| Browser performance | Pass on the final build |
+| Browser performance | Pass |
 | `npm audit --omit=dev` | 1 high Zod advisory, unchanged |
 | `npm audit` | 17 findings: 9 moderate, 3 high, 5 critical, unchanged |
 

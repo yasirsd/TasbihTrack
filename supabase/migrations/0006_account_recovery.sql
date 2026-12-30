@@ -176,7 +176,6 @@ do $$ begin
     execute 'revoke all on public.owner_mfa                 from anon';
     execute 'revoke all on public.owner_emergency_codes     from anon';
     execute 'revoke all on public.recovery_rate_events      from anon';
-    execute 'revoke all on all sequences in schema public from anon';
   end if;
 end $$;
 
@@ -188,7 +187,37 @@ do $$ begin
     execute 'revoke all on public.owner_mfa                 from authenticated';
     execute 'revoke all on public.owner_emergency_codes     from authenticated';
     execute 'revoke all on public.recovery_rate_events      from authenticated';
-    execute 'revoke all on all sequences in schema public from authenticated';
+  end if;
+end $$;
+
+-- Revoke Data API access only on the sequence owned by recovery_rate_events.id.
+-- Unrelated sequences and their grants are left unchanged. The table owner
+-- keeps the privileges required to insert recovery rate-limit events.
+do $$
+declare
+  seq_name text;
+  seq_schema text;
+  seq_rel text;
+begin
+  seq_name := pg_get_serial_sequence('public.recovery_rate_events', 'id');
+  if seq_name is null then
+    raise exception 'recovery_rate_events.id sequence was not found';
+  end if;
+  select n.nspname, c.relname
+    into seq_schema, seq_rel
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+   where c.oid = seq_name::regclass
+     and c.relkind = 'S';
+  if seq_rel is null or seq_schema is distinct from 'public' then
+    raise exception 'recovery_rate_events.id sequence is not in schema public';
+  end if;
+  execute format('revoke all on sequence %I.%I from public', seq_schema, seq_rel);
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute format('revoke all on sequence %I.%I from anon', seq_schema, seq_rel);
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    execute format('revoke all on sequence %I.%I from authenticated', seq_schema, seq_rel);
   end if;
 end $$;
 
