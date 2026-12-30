@@ -165,7 +165,7 @@ Entries rose because later browser checks append synthetic progress. The restore
 
 1. `a6b284c` Apply the owner password decision and upgrade Zod and Vitest.
 2. `7ffde02` Enforce a Content-Security-Policy compatible with the local app shell.
-3. Phase 5B review, status and roadmap.
+3. `83e6735` Record the Phase 5B security and dependency review.
 
 Production was not pushed.
 
