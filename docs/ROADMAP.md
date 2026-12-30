@@ -8,8 +8,9 @@
 | 3D · Production release | Complete | Production baseline `abf9e4c` is live. Owner restore passed. Mumbai `bom1` execution confirmed. See PHASE3D_RELEASE_REVIEW.md. |
 | 4 · Forgot password | Implemented locally | Owner-assisted mobile recovery, TOTP, one-use 15-minute codes and session invalidation. |
 | 4A · Recovery refinement | Accepted for release preparation | Authenticator replacement, security matrix, refined UI and dual-schema backup are documented in PHASE4_ACCOUNT_RECOVERY.md. |
-| 4B · Release preflight | Locally ready, awaiting owner authorization | PHASE4B_RELEASE_PREFLIGHT.md records the final checks, including the recovery sequence privilege correction. PHASE4B_PRODUCTION_MIGRATION_GUIDE.md starts with an owner-operated production backup. |
-| 5 · Integrity and security | Partial safeguards | Resolve dependency exposure, test concurrent/offline writes across tabs, backup fidelity, least privilege and CSP. |
+| 4B · Release preflight | Locally ready, production deferred | PHASE4B_RELEASE_PREFLIGHT.md records the final checks. Production backup and deployment remain deferred until the final release. |
+| 5 · Integrity and security | Phase 5A complete locally | PHASE5A_SECURITY_REVIEW.md records dependency dispositions, defensive fixes, the password-policy recommendation and remaining Zod/Vitest/CSP work. |
+| 5B · Remaining security | Recommended, not started | Owner password-policy decision, planned Zod 4 and Vitest 4 upgrades, CSP design and remaining offline integrity checks. |
 | 6 · Group Tasbih | Deferred design | Separate private group permissions and contributions from personal trackers. Require owner approval before implementation. |
 | 7 · Production certification | Partial | Production schema, encrypted backup, isolated restore, deployment mapping and `bom1` region are verified. Installed-device matrix remains outstanding. |
 

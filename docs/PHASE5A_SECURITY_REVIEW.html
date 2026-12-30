@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1011 Tracker · Phase 5A security review</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;background:#f7f5f1;color:#24262b;margin:0}main{width:min(1120px,93%);margin:32px auto 100px}header{padding:clamp(22px,5vw,65px);background:#36202a;color:white;border-radius:26px;border-top:7px solid #c72447}header b{color:#ffc497;font-size:12px;letter-spacing:.16em}h1{font-size:clamp(32px,6vw,70px);line-height:1.05;letter-spacing:-.045em;margin:24px 0 0}header+p{color:#73535b;font-size:14px}h2{margin:46px 0 16px;letter-spacing:-.025em;font-size:clamp(21px,3vw,29px);line-height:1.2}span.num{font:600 14px monospace;margin-right:14px;color:#ad1d3b}p,ol,ul{max-width:86ch;overflow-wrap:anywhere}li{margin:8px auto}h2:first-of-type+p{background:#fff3de;border-left:4px solid #cc7a17;padding:20px;font-weight:600;border-radius:4px 16px 16px 4px}.grid{overflow:auto;border-radius:14px;border:1px solid #e3dcd7;background:white;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 12px;vertical-align:top}th{background:#572739;color:white}td:first-child{font-weight:650;color:#7d1b3b;min-width:108px}tr:nth-child(odd){background:#fbf7f4}@media print{body{background:white}main{width:100%;margin:0}.grid{overflow:visible}td,th{padding:4px;font-size:9px}*{print-color-adjust:exact}}
+pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;overflow:auto;font-size:13px}
+</style>
+<main>
+<header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 5A<br>Security review</h1></header>
+<p>30 December 2026 · Local development only · Synthetic accounts only</p>
+<h2><span class="num">01</span>Decision</h2>
+<p><strong>Phase 5A is complete locally. Production remains unchanged.</strong> Safely remediable dependency findings were patched, confirmed defensive gaps were closed, and the stronger password policy is proposed for owner approval. The application is not completely secure merely because these checks passed. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.</p>
+<h2><span class="num">02</span>Executive summary</h2>
+<p>Fresh audits were run before any change. Production dependencies reported 1 high finding: Zod below 4.6.6, GHSA-mrhx-c7xc-m3w5. The full audit reported 17 findings: 9 moderate, 3 high and 5 critical. <code>npm audit fix --force</code> was not used.</p>
+<p>Non-breaking overrides cleared the lint-tooling findings for brace-expansion, cross-spawn, js-yaml, minimatch and the <code>@typescript-eslint</code> packages that depended on them. Happy DOM was upgraded from 15.11.7 to 21.0.4 after the component tests passed. Zod stays on 3.25.76 because 3.x has no patch and 4.6.7 is a breaking production upgrade. Vitest stays on 2.1.9 because 4.x removes <code>environmentMatchGlobs</code>, requires Vite 6, and a trial install failed in npm.</p>
+<p>After the changes, <code>npm audit --omit=dev</code> still reports the Zod advisory. The full audit reports 7 findings, all remaining in the Vitest/Vite test stack plus Zod.</p>
+<p>Confirmed defensive work: session cookies are now cleared with the same path and flags used at sign-in; server action logs no longer dump raw errors or import payloads; production responses send HSTS without preload. Password rules were reviewed and left unchanged pending owner approval.</p>
+<p>Performance was measured before and after on the same local production-build method. Dashboard decoded payload stayed 65,139 bytes. Warm startup and progress feedback stayed in the same range. No recovery or owner-only library was added to dashboard startup.</p>
+<h2><span class="num">03</span>Baseline</h2>
+<div class="grid"><table><tr><th>Item</th><th>Value</th></tr>
+<tr><td>Local HEAD at start</td><td><code>f925268</code> on <code>main</code></td></tr>
+<tr><td><code>origin/main</code></td><td><code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code></td></tr>
+<tr><td>Tests at start</td><td>338 passing</td></tr>
+<tr><td>Production</td><td>Unchanged at <code>abf9e4c</code></td></tr>
+<tr><td>Working tree leftovers preserved</td><td><code>tsconfig.tsbuildinfo</code> and inherited scratch scripts</td></tr></table></div>
+<h2><span class="num">04</span>Dependency investigation</h2>
+<p>Installed versions at the start of Phase 5A: <code>zod@3.25.76</code>, <code>vitest@2.1.9</code>, <code>happy-dom@15.11.7</code>, <code>next@15.5.31</code>.</p>
+<div class="grid"><table><tr><th>Audit</th><th>Before</th><th>After</th></tr>
+<tr><td><code>npm audit --omit=dev</code></td><td>1 high</td><td>1 high, Zod only</td></tr>
+<tr><td><code>npm audit</code></td><td>17 findings: 9 moderate, 3 high, 5 critical</td><td>7 findings: 3 moderate, 1 high, 3 critical</td></tr></table></div>
+<div class="grid"><table><tr><th>Package</th><th>Severity</th><th>Scope</th><th>Disposition</th></tr>
+<tr><td><code>zod</code> GHSA-mrhx-c7xc-m3w5</td><td>High</td><td>Production, direct</td><td>No 3.x patch. Import arrays already bounded. Zod 4 deferred as a breaking upgrade.</td></tr>
+<tr><td><code>brace-expansion</code></td><td>High</td><td>Development, transitive</td><td>Patched by override to 1.1.22 and 5.1.6.</td></tr>
+<tr><td><code>cross-spawn</code></td><td>Critical</td><td>Development, transitive</td><td>Patched by override to 7.1.2.</td></tr>
+<tr><td><code>js-yaml</code></td><td>High</td><td>Development, transitive</td><td>Patched by override to 4.3.3.</td></tr>
+<tr><td><code>minimatch</code> and <code>@typescript-eslint/*</code></td><td>Moderate</td><td>Development, transitive</td><td>Patched by overriding typescript-eslint to 8.79.0. Lint passed. Next was not upgraded.</td></tr>
+<tr><td><code>happy-dom</code></td><td>Critical</td><td>Development, direct</td><td>Upgraded to 21.0.4. Component tests passed.</td></tr>
+<tr><td><code>vitest</code>, <code>@vitest/mocker</code>, <code>vite</code>, <code>vite-node</code>, <code>esbuild</code>, <code>tinypool</code></td><td>Moderate to critical</td><td>Development</td><td>Deferred. Vitest 4 is a breaking test-stack upgrade; a trial install failed in npm.</td></tr></table></div>
+<p><code>npm audit fix</code> without <code>--force</code> was previewed. Targeted overrides were used instead of a broad automatic fix.</p>
+<h2><span class="num">05</span>Zod compatibility</h2>
+<p>The advisory affects Zod through 4.6.5, including every 3.x release. This application already rejects oversized backup and local-migration arrays in <code>boundedArray</code> before item parsing. Recovery schemas use bounded strings and UUIDs, not collections. A Zod 4 migration would need a dedicated compatibility pass and was not started.</p>
+<h2><span class="num">06</span>Password policy review</h2>
+<p>Current rule: 6 to 256 characters. Sign-in uses the same schema. Password fields allow paste and password managers. bcrypt only uses the first 72 bytes. A local check confirmed that a longer value with the same first 72 bytes is accepted. Existing accounts keep working. No user was forced to reset a password. The live policy was not changed.</p>
+<p>Recommendation for owner approval, applied only to newly chosen passwords: minimum 10 characters; maximum 72 UTF-8 bytes with no truncation; NFC Unicode normalization; spaces, paste, passphrases and password managers allowed; no composition rules; sign-in and current-password checks remain compatible with existing hashes; no forced reset; announce before enabling.</p>
+<h2><span class="num">07</span>Defensive review</h2>
+<div class="grid"><table><tr><th>Area</th><th>Result</th></tr>
+<tr><td>Authentication and authorization</td><td>Session-derived ownership and owner UUID checks fail closed. No change required.</td></tr>
+<tr><td>Sessions and cookies</td><td>Logout now clears <code>tt_sid</code> with the same path and flags used at sign-in.</td></tr>
+<tr><td>Validation and size</td><td>Existing Zod bounds and import pre-checks remain. Next.js default action body limit remains.</td></tr>
+<tr><td>Sensitive information and logs</td><td>Auth and import logs no longer dump raw errors or payload values.</td></tr>
+<tr><td>Recovery and MFA</td><td>Fail-closed owner checks, persistent rate limits and session-bound replacement remain.</td></tr>
+<tr><td>Account deletion, import and export</td><td>Password confirmation, session ownership and per-user replacement remain.</td></tr>
+<tr><td>Offline cache privacy</td><td>Generic HTML only. Personalized navigations stay network-only.</td></tr>
+<tr><td>Environment separation</td><td>Local DB flag and server-only recovery secrets remain.</td></tr>
+<tr><td>Security headers</td><td>Production responses now also send HSTS without preload. CSP remains deferred.</td></tr></table></div>
+<p><code>ownerStatusAction</code> still returns <code>mfaEnrolled: false</code>. The profile gate uses only owner visibility and pending count. The owner dashboard loads enrollment state separately.</p>
+<h2><span class="num">08</span>Performance</h2>
+<p>Local production build, synthetic <code>bench_large</code>, median of 3 samples. p95 is the highest of the 3 samples.</p>
+<div class="grid"><table><tr><th>Measure</th><th>Phase 4B</th><th>Phase 5A before</th><th>Phase 5A after</th></tr>
+<tr><td>Dashboard decoded response</td><td>65,104 bytes</td><td>65,139 bytes</td><td>65,139 bytes</td></tr>
+<tr><td>Warm startup, 390×844</td><td>146 ms</td><td>140.2 ms, p95 153.6</td><td>141.6 ms, p95 162.6</td></tr>
+<tr><td>Throttled warm startup</td><td>658 ms</td><td>701.1 ms, p95 729.5</td><td>724.7 ms, p95 734.3</td></tr>
+<tr><td>Progress visual feedback</td><td>56 ms</td><td>31.8 ms, p95 55.8</td><td>31.4 ms, p95 57.0</td></tr>
+<tr><td>Throttled visual feedback</td><td>116 ms</td><td>124.0 ms, p95 177.2</td><td>129.3 ms, p95 132.2</td></tr></table></div>
+<p>The 35-byte payload difference from the Phase 4B report matches later synthetic history growth. Dashboard First Load JS stayed 228 kB. Throttled timings moved by tens of milliseconds with only 3 samples and no added client JavaScript. That variance is recorded; it is not treated as a product regression from these server-side changes.</p>
+<h2><span class="num">09</span>Verification</h2>
+<div class="grid"><table><tr><th>Gate</th><th>Result</th></tr>
+<tr><td><code>npm test</code></td><td>339 passed, 42 files</td></tr>
+<tr><td>Typecheck, lint, SQL lint, avatars</td><td>Pass</td></tr>
+<tr><td>Production build</td><td>Pass. Profile 14.1 kB / 189 kB. Dashboard 197 B / 228 kB</td></tr>
+<tr><td>Database verification and schema summary</td><td>Pass, with the expected local UNKNOWN/WARNING checks</td></tr>
+<tr><td>Synthetic backup and isolated restore</td><td>Pass. <code>1011-local-20261230-115048.dump.enc</code>, users=5, trackers=39, entries=18548, events=290</td></tr>
+<tr><td>Browser performance, payload, offline PWA</td><td>Pass</td></tr>
+<tr><td>Account recovery regression</td><td>Pass. Integration tests and 33 Phase 4B browser checks</td></tr>
+<tr><td>Audits</td><td>Production: 1 high Zod. Full: 7 remaining findings</td></tr></table></div>
+<h2><span class="num">10</span>Remaining risks</h2>
+<ul>
+<li>Passing tests and audits do not prove the application is completely secure.</li>
+<li>Zod 3.x remains unpatched. Import bounds reduce the known collection path.</li>
+<li>The Vitest 2 test stack remains on older Vite, esbuild and tinypool.</li>
+<li>The password minimum is still 6 characters, and bcrypt can still truncate a newly chosen password longer than 72 bytes, until the owner approves a new policy.</li>
+<li>There is still no Content-Security-Policy.</li>
+<li>Production remains on <code>abf9e4c</code>. Installed-device certification remains outstanding.</li>
+</ul>
+<h2><span class="num">11</span>Files, commits and next phase</h2>
+<p>Changed files: dependency manifests, session cookie clearing, sanitized server logs, production HSTS, this review, status and roadmap.</p>
+<p>Local commits: <code>d3072f3</code> dependency advisories; <code>c8a93fe</code> session, log and HSTS hardening; then this review. Production was not pushed.</p>
+<p>Recommended Phase 5B: owner password-policy decision; planned Zod 4 compatibility work; planned Vitest 4 upgrade; CSP design; remaining offline integrity checks. No Group Tasbih work, production migration, push or deployment without new authorization.</p>
+</main>
+</html>
