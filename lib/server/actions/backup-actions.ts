@@ -69,6 +69,38 @@ export async function exportBackupAction(): Promise<CloudBackupPayload & { user:
   };
 }
 
+export interface RestorePreview {
+  current: { goals: number; entries: number; recitations: number };
+  backup: { goals: number; entries: number; recitations: number; exportedAt: string | null };
+}
+
+export async function previewRestoreAction(raw: unknown): Promise<RestorePreview> {
+  const user = await requireUser();
+  const parsed = backupPayloadSchema.safeParse(raw);
+  if (!parsed.success) throw new Error("Invalid backup file.");
+  const data = parsed.data;
+  const current = await query<{ goals: string; entries: string; recitations: string }>(
+    `select
+        (select count(*)::text from trackers where user_id = $1 and deleted_at is null) as goals,
+        (select count(*)::text from progress_entries where user_id = $1 and deleted_at is null) as entries,
+        (select coalesce(sum(amount), 0)::text from progress_entries where user_id = $1 and deleted_at is null) as recitations`,
+    [user.id],
+  );
+  return {
+    current: {
+      goals: Number(current[0]?.goals ?? 0),
+      entries: Number(current[0]?.entries ?? 0),
+      recitations: Number(current[0]?.recitations ?? 0),
+    },
+    backup: {
+      goals: data.trackers.length,
+      entries: data.entries.length,
+      recitations: data.entries.reduce((sum, entry) => sum + entry.amount, 0),
+      exportedAt: data.exportedAt || null,
+    },
+  };
+}
+
 export async function importBackupAction(raw: unknown): Promise<{ trackers: number; entries: number }> {
   const user = await requireUser();
   const parsed = backupPayloadSchema.safeParse(raw);
@@ -76,6 +108,11 @@ export async function importBackupAction(raw: unknown): Promise<{ trackers: numb
   const data = parsed.data;
 
   return withTransaction(async (client) => {
+    await client.query(`select pg_advisory_xact_lock(872314, hashtext($1::text))`, [user.id]);
+    await client.query(
+      `select id from trackers where user_id = $1 and deleted_at is null for update`,
+      [user.id],
+    );
     // Replace this user's data for a clean restore.
     await client.query(`delete from trackers where user_id = $1`, [user.id]);
     const idMap = new Map<string, string>();

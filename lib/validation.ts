@@ -84,3 +84,12 @@ export const updateEntrySchema = z.object({
   entryDate: dateKeySchema.optional(),
   note: z.string().trim().max(500).nullable().optional(),
 });
+
+export const recoverQueuedWriteSchema = z.object({
+  clientId: uuidSchema,
+  originalTrackerId: uuidSchema,
+  trackerId: uuidSchema,
+  amount: positiveIntSchema,
+  entryDate: dateKeySchema,
+  note: z.string().trim().max(500).optional(),
+});

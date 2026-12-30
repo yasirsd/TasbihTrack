@@ -14,11 +14,14 @@ const API_ROLES = ["anon", "authenticated"];
 
 async function main() {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
-  const tail = files.slice(-2);
-  if (files.length !== 7 || tail[0] !== "0006_account_recovery.sql" || tail[1] !== "0007_owner_mfa_replacement.sql") {
+  if (
+    files.length < 7 ||
+    files[5] !== "0006_account_recovery.sql" ||
+    files[6] !== "0007_owner_mfa_replacement.sql"
+  ) {
     throw new Error("Unexpected migration sequence.");
   }
-  if (/revoke all on all sequences in schema public/i.test(read(tail[0]))) {
+  if (/revoke all on all sequences in schema public/i.test(read(files[5]))) {
     throw new Error("Migration 0006 still revokes every sequence in schema public.");
   }
 
@@ -93,16 +96,17 @@ async function main() {
 
     let refused = false;
     try {
-      await db.query(read(tail[1]));
+      await db.query(read(files[6]));
     } catch {
       refused = true;
     }
     expect("0007 before 0006 is refused", refused, true);
     expect("stage unchanged after refused 0007", (await stage()).stage, "READY_FOR_MIGRATION");
 
-    await db.query(read(tail[0]));
+    await db.query(read(files[5]));
     expect("stage between 0006 and 0007", (await stage()).stage, "STOP_AND_REVIEW");
-    await db.query(read(tail[1]));
+    await db.query(read(files[6]));
+    for (const file of files.slice(7)) await db.query(read(file));
     const after = await stage();
     for (const row of after.rows.filter((r) => r.Stage !== "RECORD")) {
       console.log(`  ${row["Check name"]}: ${row.Actual}`);
@@ -148,7 +152,7 @@ async function main() {
     expect("database owner can insert recovery rate events", inserted.rowCount, 1);
     await db.query(`delete from public.recovery_rate_events where subject_hash = 'preflight-owner-insert'`);
 
-    for (const file of tail) await db.query(read(file));
+    for (const file of files.slice(5)) await db.query(read(file));
     const reapplied = await stage();
     expect("re-applied 0006 and 0007", reapplied.stage, "MIGRATION_VERIFIED");
     expect(

@@ -2,10 +2,26 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CloudOff, RefreshCw } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-context";
 import { useData } from "@/components/data/data-context";
 
 export function SyncIndicator() {
-  const { sync, pendingCount, failedCount, retryPending } = useData();
+  const { session } = useAuth();
+  const { sync, pendingCount, queueRevision, failedCount, retryPending } = useData();
+  const [unresolvedCount, setUnresolvedCount] = React.useState(0);
+  const [archivedBlocked, setArchivedBlocked] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!session) {
+      setUnresolvedCount(0);
+      setArchivedBlocked(0);
+      return;
+    }
+    void import("@/lib/cache/local-cache").then(({ listQueue }) => listQueue(session.user.id)).then((queued) => {
+      setUnresolvedCount(queued.filter((item) => item.blocked === "deleted").length);
+      setArchivedBlocked(queued.filter((item) => item.blocked === "archived").length);
+    }).catch(() => undefined);
+  }, [session, pendingCount, queueRevision]);
   const [visible, setVisible] = React.useState(false);
 
   React.useEffect(() => {
@@ -25,7 +41,11 @@ export function SyncIndicator() {
   }, [sync, pendingCount]);
 
   const label =
-    pendingCount > 0
+    unresolvedCount > 0
+      ? "Unsynced progress found"
+      : archivedBlocked > 0
+        ? "Restore the archived goal to sync progress"
+      : pendingCount > 0
       ? `${sync === "offline" ? "Offline · " : ""}${pendingCount} pending`
       : sync === "syncing"
         ? "Syncing…"

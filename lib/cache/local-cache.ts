@@ -17,6 +17,8 @@ interface CacheDB {
   };
 }
 
+export type PendingWriteBlock = "deleted" | "archived";
+
 export interface PendingWrite {
   id: string; // client-generated uuid; used as the pg row id when flushed
   userId: string;
@@ -26,6 +28,9 @@ export interface PendingWrite {
   note?: string;
   createdAt: string;
   attempts: number;
+  blocked?: PendingWriteBlock;
+  blockedAt?: string;
+  trackerName?: string;
 }
 
 let dbPromise: Promise<IDBPDatabase<CacheDB>> | null = null;

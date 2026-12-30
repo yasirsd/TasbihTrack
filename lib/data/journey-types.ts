@@ -10,6 +10,7 @@ export type JourneyEventType =
   | "reopened"
   | "archived"
   | "restored"
+  | "progress_corrected"
   | "note";
 
 export interface JourneyEvent {

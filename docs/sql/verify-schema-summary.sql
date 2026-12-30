@@ -141,7 +141,7 @@ expected_constraints(table_name, constraint_name, constraint_type, expected_defi
     ('progress_entries', 'progress_entries_tracker_user_fk', 'f', $def$FOREIGN KEY (tracker_id, user_id) REFERENCES trackers(id, user_id) ON DELETE CASCADE$def$),
     ('tracker_events', 'tracker_events_pkey', 'p', $def$PRIMARY KEY (id)$def$),
     ('tracker_events', 'tracker_events_user_id_fkey', 'f', $def$FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE$def$),
-    ('tracker_events', 'tracker_events_type_chk', 'c', $def$CHECK ((event_type = ANY (ARRAY['tracker_created'::text, 'starting_progress'::text, 'milestone_reached'::text, 'target_changed'::text, 'daily_target_changed'::text, 'paused'::text, 'resumed'::text, 'completed'::text, 'reopened'::text, 'archived'::text, 'restored'::text, 'note'::text])))$def$),
+    ('tracker_events', 'tracker_events_type_chk', 'c', $def$CHECK ((event_type = ANY (ARRAY['tracker_created'::text, 'starting_progress'::text, 'milestone_reached'::text, 'target_changed'::text, 'daily_target_changed'::text, 'paused'::text, 'resumed'::text, 'completed'::text, 'reopened'::text, 'archived'::text, 'restored'::text, 'note'::text, 'progress_corrected'::text])))$def$),
     ('tracker_events', 'tracker_events_tracker_user_fk', 'f', $def$FOREIGN KEY (tracker_id, user_id) REFERENCES trackers(id, user_id) ON DELETE CASCADE$def$)
 ),
 constraint_eval as (
@@ -190,7 +190,7 @@ expected_indexes(table_name, index_name, must_be_unique, expected_definition) as
     ('progress_entries', 'entries_user_tracker_idx', false, $def$btree (user_id, tracker_id) WHERE (deleted_at IS NULL)$def$),
     ('tracker_events', 'tracker_events_tracker_idx', false, $def$btree (tracker_id, occurred_at DESC)$def$),
     ('tracker_events', 'tracker_events_user_idx', false, $def$btree (user_id, occurred_at DESC)$def$),
-    ('tracker_events', 'tracker_events_milestone_unique', true, $def$btree (tracker_id, ((event_data ->> 'percent'::text)), ((event_data ->> 'targetAtTime'::text))) WHERE (event_type = 'milestone_reached'::text)$def$)
+    ('tracker_events', 'tracker_events_milestone_unique', true, $def$btree (tracker_id, ((event_data ->> 'percent'::text)), ((event_data ->> 'targetAtTime'::text)), COALESCE((event_data ->> 'cycle'::text), '1'::text)) WHERE (event_type = 'milestone_reached'::text)$def$)
 ),
 index_eval as (
   select

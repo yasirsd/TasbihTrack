@@ -6,10 +6,8 @@ import {
   writeSnapshot,
   clearSnapshot,
   enqueueWrite,
-  updateQueueEntry,
   dequeueWrite,
   listQueue,
-  type PendingWrite,
 } from "@/lib/cache/local-cache";
 import type {
   CreateEntryInput,
@@ -36,6 +34,7 @@ interface DataContextValue {
   loading: boolean;
   sync: SyncState;
   pendingCount: number;
+  queueRevision: number;
   failedCount: number;
   retryPending: () => Promise<void>;
   readyTracker?: string;
@@ -90,6 +89,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const entriesRef = React.useRef<ProgressEntry[]>([]);
   const [sync, setSync] = React.useState<SyncState>("idle");
   const [pendingCount, setPendingCount] = React.useState(0);
+  const [queueRevision, setQueueRevision] = React.useState(0);
+  const trackersRef = React.useRef<Tracker[]>([]);
   const flushingRef = React.useRef(false);
   const reloadInFlightRef = React.useRef<Promise<void> | null>(null);
   const entriesLoadRef = React.useRef<Promise<void> | null>(null);
@@ -124,6 +125,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
     previousUserRef.current = userId ?? null;
   }, [userId, markEntriesReady]);
+
+  React.useEffect(() => {
+    trackersRef.current = trackers;
+  }, [trackers]);
 
   const applyDashboard = React.useCallback(
     (t: Tracker[], daily: DailyTotal[], recent: RecentTrackerAmounts[]) => {
@@ -163,7 +168,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
     const q = await listQueue(userId).catch(() => []);
     setPendingCount(q.length);
-    setFailedCount(q.filter(item => item.attempts >= MAX_QUEUE_ATTEMPTS).length);
+    setQueueRevision((value) => value + 1);
+    setFailedCount(q.filter(item => !item.blocked && item.attempts >= MAX_QUEUE_ATTEMPTS).length);
   }, [userId]);
 
   // Coalesced reload: at most one in-flight request; a rapid second call
@@ -277,34 +283,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!userId || !isOnline() || flushingRef.current) return;
     flushingRef.current = true;
     try {
-      const pending = await listQueue(userId);
-      let saved = false;
-      for (const item of pending) {
-        if (service.currentSession()?.user.id !== userId) return;
-        if (!manual && item.attempts >= MAX_QUEUE_ATTEMPTS) continue;
-        try {
-          await cloudRepositories.createEntry({
-            clientId: item.id,
-            trackerId: item.trackerId,
-            amount: item.amount,
-            entryDate: item.entryDate,
-            note: item.note,
-          });
-          await dequeueWrite(item.id);
-          saved = true;
-        } catch (err) {
-          if (err instanceof UnauthorizedError) {
-            await service.signOut().catch(() => undefined);
-            return;
-          }
-          const next: PendingWrite = { ...item, attempts: item.attempts + 1 };
-          // Keep failed writes durable. Manual retries reuse the original UUID.
-          await updateQueueEntry(next);
-          if (next.attempts < MAX_QUEUE_ATTEMPTS) break;
-        }
-      }
+      const { flushPendingWrites } = await import("@/lib/cache/flush-pending");
+      const result = await flushPendingWrites({
+        userId,
+        manual,
+        currentUserId: () => service.currentSession()?.user.id,
+        trackers: trackersRef.current,
+        signOut: () => service.signOut(),
+      });
+      if (result.signedOut) return;
       await refreshPending();
-      if (saved) await reload({ force: true });
+      if (result.saved) await reload({ force: true });
     } finally {
       flushingRef.current = false;
     }
@@ -423,16 +412,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       try {
         await cloudRepositories.deleteTracker(id);
+        if (userId) {
+          const { blockQueuedWritesForTracker } = await import("@/lib/cache/pending-blocks");
+          await blockQueuedWritesForTracker(
+            userId,
+            id,
+            trackers.find((row) => row.id === id)?.name,
+          );
+        }
         setTrackers((prev) => prev.filter((x) => x.id !== id));
         commitEntries((prev) => prev.filter((x) => x.trackerId !== id));
         setDailyTotals((prev) => prev.filter((x) => x.trackerId !== id));
         setRecentAmounts((prev) => prev.filter((x) => x.trackerId !== id));
+        await refreshPending();
       } catch (err) {
         if (err instanceof UnauthorizedError) await service.signOut().catch(() => undefined);
         throw err;
       }
     },
-    [service, commitEntries],
+    [service, commitEntries, userId, trackers, refreshPending],
   );
 
   const reorderTrackers = React.useCallback(async (ids: string[]) => {
@@ -507,8 +505,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const result = await cloudRepositories.createEntry({ ...input, clientId: id });
+        if (!result.entry) throw new Error("Couldn't save");
         await dequeueWrite(id).catch(() => undefined);
-        commitEntries((prev) => prev.map((e) => (e.id === id ? result.entry : e)));
+        commitEntries((prev) => prev.map((e) => (e.id === id ? result.entry! : e)));
         await refreshPending();
         return result;
       } catch (err) {
@@ -521,6 +520,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           await refreshPending();
           return { entry: optimistic, newMilestones: [], completed: false };
         }
+        const message = (err as Error)?.message ?? "";
+        const code = (err as Error & { code?: string }).code;
+        const { keepBlockedWriteIfNeeded } = await import("@/lib/cache/pending-blocks");
+        const kept = await keepBlockedWriteIfNeeded(
+          message,
+          {
+            id,
+            userId,
+            trackerId: input.trackerId,
+            amount: optimistic.amount,
+            entryDate: optimistic.entryDate,
+            note: optimistic.note,
+            createdAt: now,
+            attempts: 0,
+          },
+          trackers.find((row) => row.id === input.trackerId)?.name,
+          code,
+        );
+        if (kept) {
+          await refreshPending();
+          throw err;
+        }
         await dequeueWrite(id).catch(() => undefined);
         commitEntries((prev) => prev.filter((e) => e.id !== id));
         setDailyTotals((prev) =>
@@ -530,7 +551,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [userId, refreshPending, service, commitEntries],
+    [userId, refreshPending, service, commitEntries, trackers],
   );
 
   const updateEntry = React.useCallback(
@@ -549,13 +570,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             ),
           );
         }
+        void reload({ force: true });
         return e;
       } catch (err) {
         if (err instanceof UnauthorizedError) await service.signOut().catch(() => undefined);
         throw err;
       }
     },
-    [service, entries, commitEntries],
+    [service, entries, commitEntries, reload],
   );
 
   const deleteEntry = React.useCallback(
@@ -572,6 +594,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         await dequeueWrite(id).catch(() => undefined);
         await cloudRepositories.deleteEntry(id);
         await refreshPending();
+        void reload({ force: true });
       } catch (err) {
         if (err instanceof UnauthorizedError) {
           await service.signOut().catch(() => undefined);
@@ -596,6 +619,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       loading,
       sync,
       pendingCount,
+      queueRevision,
       failedCount,
       retryPending,
       readyTracker,
@@ -617,6 +641,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       loading,
       sync,
       pendingCount,
+      queueRevision,
       failedCount,
       retryPending,
       readyTracker,

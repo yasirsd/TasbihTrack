@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAuth } from "@/components/auth/auth-context";
 import { useData } from "@/components/data/data-context";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -34,11 +35,19 @@ export function TrackerCard({
 }) {
   const stats = computeTrackerStats(tracker, entries);
   const pace = computePace(tracker, entries);
+  const { session } = useAuth();
   const { deleteTracker, updateTracker } = useData();
   const { toast } = useToast();
 
   async function handleDelete() {
-    if (!confirm(`Delete "${tracker.name}" and all its entries? This cannot be undone.`)) return;
+    const { unsyncedDeleteWarning } = await import("@/lib/cache/delete-warning");
+    const warning = await unsyncedDeleteWarning(
+      session?.user.id,
+      tracker.id,
+      tracker.name,
+      `Delete "${tracker.name}" and all its entries? This cannot be undone.`,
+    );
+    if (!confirm(warning)) return;
     await deleteTracker(tracker.id);
     toast({ title: "Goal deleted" });
   }

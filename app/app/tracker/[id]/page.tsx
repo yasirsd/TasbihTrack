@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Focus, MoreHorizontal, Pause, Play, Plus, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
+import { useAuth } from "@/components/auth/auth-context";
 import { useData } from "@/components/data/data-context";
 import { useEnsureEntries } from "@/components/data/use-ensure-entries";
 import { useAddSheet } from "@/components/navigation/add-sheet-context";
@@ -39,12 +40,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { ARCHIVED_PROGRESS_MESSAGE } from "@/lib/progress/status";
 
 type Tab = "activity" | "journey" | "calendar";
 
 export default function TrackerDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { session } = useAuth();
   const { trackers, entries, loading, sync, updateTracker, deleteTracker } = useData();
   const entriesReady = useEnsureEntries(params.id);
   const { openAdd } = useAddSheet();
@@ -197,7 +200,14 @@ export default function TrackerDetailPage() {
               <DropdownMenuItem
                 destructive
                 onSelect={async () => {
-                  if (!confirm(`Delete "${tracker.name}" and all entries?`)) return;
+                  const { unsyncedDeleteWarning } = await import("@/lib/cache/delete-warning");
+                  const warning = await unsyncedDeleteWarning(
+                    session?.user.id,
+                    tracker.id,
+                    tracker.name,
+                    `Delete "${tracker.name}" and all entries?`,
+                  );
+                  if (!confirm(warning)) return;
                   await deleteTracker(tracker.id);
                   toast({ title: "Goal deleted" });
                   router.replace("/app/dashboard");
@@ -258,9 +268,20 @@ export default function TrackerDetailPage() {
         )}
       </section>
 
-      <Button variant="crimson" size="lg" className="w-full" onClick={() => openAdd(tracker.id)}>
-        <Plus className="h-5 w-5" /> Add Progress
-      </Button>
+      {tracker.status === "archived" ? (
+        <div className="rounded-3xl border border-border/60 bg-muted/30 p-4 text-center text-sm text-muted-foreground">
+          {ARCHIVED_PROGRESS_MESSAGE}
+        </div>
+      ) : (
+        <Button variant="crimson" size="lg" className="w-full" onClick={() => openAdd(tracker.id)}>
+          <Plus className="h-5 w-5" /> Add Progress
+        </Button>
+      )}
+      {tracker.status === "paused" && (
+        <p className="text-center text-xs text-muted-foreground">
+          This goal is paused. Recording progress will keep it paused.
+        </p>
+      )}
 
       {!focused && todayTarget && (
         <section

@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-context";
-import { DataProvider } from "@/components/data/data-context";
+import { DataProvider, useData } from "@/components/data/data-context";
 import { BottomNav } from "@/components/navigation/bottom-nav";
 import { SideRail } from "@/components/navigation/side-rail";
 import { AddProgressSheet } from "@/components/progress/add-progress-sheet";
@@ -15,6 +15,36 @@ import { CompleteProfileDialog } from "@/components/profile/complete-profile-dia
 import { CelebrationProvider } from "@/components/celebration/celebration-context";
 import { MilestoneCelebration } from "@/components/celebration/milestone-celebration";
 import { SyncIndicator } from "@/components/pwa/sync-indicator";
+import dynamic from "next/dynamic";
+
+const UnsyncedRecovery = dynamic(
+  () => import("@/components/progress/unsynced-recovery").then((m) => m.UnsyncedRecovery),
+  { ssr: false },
+);
+
+function RecoveryGate() {
+  const { session } = useAuth();
+  const { pendingCount, queueRevision } = useData();
+  const [needed, setNeeded] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!session || pendingCount === 0) {
+      setNeeded(false);
+      return;
+    }
+    void import("@/lib/cache/local-cache").then(async ({ listQueue }) => {
+      const queued = await listQueue(session.user.id).catch(() => []);
+      if (!cancelled) setNeeded(queued.some((item) => item.blocked === "deleted"));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, pendingCount, queueRevision]);
+
+  if (!needed) return null;
+  return <UnsyncedRecovery />;
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
@@ -67,6 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <BottomNav onAdd={() => setAddOpen(true)} />
           <OfflineIndicator />
           <SyncIndicator />
+          <RecoveryGate />
           <ImportLocalDialog />
           <CompleteProfileDialog />
           <AddProgressSheet

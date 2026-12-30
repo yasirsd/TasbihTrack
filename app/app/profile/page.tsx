@@ -14,8 +14,10 @@ import { Label } from "@/components/ui/label";
 import { InstallButton } from "@/components/pwa/install-button";
 import { useToast } from "@/components/ui/toast";
 import { useData } from "@/components/data/data-context";
-import { exportBackupAction, importBackupAction } from "@/lib/server/actions/backup-actions";
+import { exportBackupAction, importBackupAction, previewRestoreAction, type RestorePreview } from "@/lib/server/actions/backup-actions";
 import type { CloudBackupPayload } from "@/lib/server/actions/backup-schema";
+import { listQueue } from "@/lib/cache/local-cache";
+import { formatNumber } from "@/lib/format";
 import { AppearanceSettings } from "@/components/appearance/appearance-settings";
 import { OwnerAccountGate } from "@/components/profile/owner-account-gate";
 import { FormField } from "@/components/ui/form-field";
@@ -55,6 +57,8 @@ export default function ProfilePage() {
   const router = useRouter();
   const { toast } = useToast();
   const { reload, pendingCount } = useData();
+  const [restorePreview, setRestorePreview] = React.useState<RestorePreview | null>(null);
+  const [restoreBusy, setRestoreBusy] = React.useState(false);
   const [showChangePw, setShowChangePw] = React.useState(false);
   const [showDelete, setShowDelete] = React.useState(false);
   const [pendingBackup, setPendingBackup] = React.useState<
@@ -97,31 +101,51 @@ export default function ProfilePage() {
     try {
       const text = await file.text();
       const raw = JSON.parse(text);
+      const preview = await previewRestoreAction(raw);
       setPendingBackup(raw);
-    } catch {
-      toast({ title: "Couldn't read file", tone: "destructive" });
+      setRestorePreview(preview);
+    } catch (error) {
+      setPendingBackup(null);
+      setRestorePreview(null);
+      toast({ title: "Couldn't read file", description: (error as Error).message, tone: "destructive" });
     }
   }
 
   async function confirmRestore() {
-    if (!pendingBackup) return;
-    if (pendingCount > 0) {
+    if (!pendingBackup || !session) return;
+    const queued = await listQueue(session.user.id).catch(() => []);
+    if (pendingCount > 0 || queued.length > 0) {
       toast({
         title: "Sync pending progress first",
         description: "Restore is paused while this device still has unsynced entries.",
         tone: "destructive",
       });
-      setPendingBackup(null);
       return;
     }
+    setRestoreBusy(true);
     try {
-      await importBackupAction(pendingBackup);
-      await reload();
-      toast({ title: "Backup restored", tone: "success" });
+      const queuedAgain = await listQueue(session.user.id).catch(() => []);
+      if (queuedAgain.length > 0) {
+        toast({
+          title: "Sync pending progress first",
+          description: "Restore is paused while this device still has unsynced entries.",
+          tone: "destructive",
+        });
+        return;
+      }
+      const result = await importBackupAction(pendingBackup);
+      await reload({ force: true });
+      toast({
+        title: "Backup restored",
+        description: `${result.trackers} goals · ${result.entries} entries`,
+        tone: "success",
+      });
+      setPendingBackup(null);
+      setRestorePreview(null);
     } catch (e) {
       toast({ title: "Invalid backup", description: (e as Error).message, tone: "destructive" });
     } finally {
-      setPendingBackup(null);
+      setRestoreBusy(false);
     }
   }
 
@@ -297,7 +321,14 @@ export default function ProfilePage() {
       />
       <RestoreDialog
         backup={pendingBackup}
-        onCancel={() => setPendingBackup(null)}
+        preview={restorePreview}
+        pendingCount={pendingCount}
+        busy={restoreBusy}
+        onExport={() => void handleExport()}
+        onCancel={() => {
+          setPendingBackup(null);
+          setRestorePreview(null);
+        }}
         onConfirm={confirmRestore}
       />
       {avatarStudioOpen && (
@@ -529,38 +560,72 @@ function DeleteAccountDialog({
 
 function RestoreDialog({
   backup,
+  preview,
+  pendingCount,
+  busy,
+  onExport,
   onCancel,
   onConfirm,
 }: {
   backup: (CloudBackupPayload & { user?: { username: string } }) | null;
+  preview: RestorePreview | null;
+  pendingCount: number;
+  busy: boolean;
+  onExport: () => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const blocked = pendingCount > 0;
   return (
     <Dialog open={!!backup} onOpenChange={(v) => !v && onCancel()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Restore backup?</DialogTitle>
           <DialogDescription>
-            Restoring will replace the trackers and entries on your account.
+            Restoring will replace the goals and progress on this account. Account identity, sign-in, authenticator settings and preferences stay as they are.
           </DialogDescription>
         </DialogHeader>
-        {backup && (
-          <div className="rounded-2xl border border-border/60 bg-muted/30 p-4 text-sm">
-            <p className="font-medium">1011 Tracker backup{backup.user ? ` — ${backup.user.username}` : ""}</p>
-            <p className="text-muted-foreground">
-              {backup.trackers?.length ?? 0} goals · {backup.entries?.length ?? 0} entries
-            </p>
-            {backup.exportedAt && (
+        {preview && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-2xl border border-border/60 bg-muted/30 p-3">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">This account</p>
+                <p className="mt-2 font-medium">{formatNumber(preview.current.goals)} goals</p>
+                <p className="text-muted-foreground">{formatNumber(preview.current.entries)} entries</p>
+                <p className="text-muted-foreground">{formatNumber(preview.current.recitations)} recitations</p>
+              </div>
+              <div className="rounded-2xl border border-border/60 bg-muted/30 p-3">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Backup</p>
+                <p className="mt-2 font-medium">{formatNumber(preview.backup.goals)} goals</p>
+                <p className="text-muted-foreground">{formatNumber(preview.backup.entries)} entries</p>
+                <p className="text-muted-foreground">{formatNumber(preview.backup.recitations)} recitations</p>
+              </div>
+            </div>
+            {preview.backup.exportedAt && (
               <p className="text-xs text-muted-foreground">
-                Exported {new Date(backup.exportedAt).toLocaleString()}
+                Backup date {new Date(preview.backup.exportedAt).toLocaleString()}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Unsynced progress on other devices cannot necessarily be detected here. Restore only after those devices have synced.
+            </p>
+            {blocked && (
+              <p className="rounded-2xl border border-border/60 bg-muted/30 p-3 text-sm text-crimson">
+                Restore is paused while this device still has unsynced entries.
               </p>
             )}
           </div>
         )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-          <Button variant="crimson" onClick={onConfirm}>Restore</Button>
+        <DialogFooter className="flex-col gap-2 sm:flex-col">
+          <Button variant="outline" className="w-full" onClick={onExport} disabled={busy}>
+            Export Current Data
+          </Button>
+          <Button variant="ghost" className="w-full" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="destructive" className="w-full" onClick={onConfirm} disabled={busy || blocked || !preview}>
+            Confirm Restore
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -137,9 +137,13 @@ export interface CreateTrackerInput {
  * show a celebration.
  */
 export interface CreateEntryResult {
-  entry: ProgressEntry;
+  entry: ProgressEntry | null;
   newMilestones: number[];
   completed: boolean;
+  rejected?: {
+    code: "tracker_not_found" | "archived" | "entry_not_found" | "goal_available";
+    message: string;
+  };
 }
 
 export interface UpdateTrackerInput {

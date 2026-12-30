@@ -81,7 +81,13 @@ export const cloudRepositories = {
     return guarded(() => reorderTrackersAction(ids));
   },
   async createEntry(input: CreateEntryInput): Promise<CreateEntryResult> {
-    return guarded(() => createEntryAction(input));
+    const result = await guarded(() => createEntryAction(input));
+    if (result.rejected) {
+      const err = new Error(result.rejected.message) as Error & { code?: string };
+      err.code = result.rejected.code;
+      throw err;
+    }
+    return result;
   },
   async updateEntry(id: string, patch: UpdateEntryInput): Promise<ProgressEntry> {
     return guarded(() => updateEntryAction({ ...patch, id }));

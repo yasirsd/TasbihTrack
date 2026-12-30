@@ -37,7 +37,7 @@ export function JourneyView({ tracker }: { tracker: Tracker }) {
     return () => {
       cancelled = true;
     };
-  }, [tracker.id]);
+  }, [tracker.id, tracker.status]);
 
   if (error) return <p className="text-sm text-muted-foreground">{error}</p>;
   if (!events) return <div className="clay-skeleton h-24 animate-pulse rounded-2xl bg-muted/30 motion-reduce:animate-none" />;
@@ -108,6 +108,9 @@ function describeEvent(e: JourneyEvent): {
     amount?: number;
     oldDailyTarget?: number | null;
     newDailyTarget?: number | null;
+    previousTotal?: number;
+    superseded?: boolean;
+    reason?: string;
   };
   switch (e.type) {
     case "tracker_created":
@@ -127,12 +130,16 @@ function describeEvent(e: JourneyEvent): {
     case "milestone_reached":
       return {
         icon: Milestone,
-        title: `${formatPercent(data.percent ?? 0, 0)} reached`,
+        title: data.superseded
+          ? `${formatPercent(data.percent ?? 0, 0)} previously reached`
+          : `${formatPercent(data.percent ?? 0, 0)} reached`,
         description:
           data.totalAtTime !== undefined && data.targetAtTime !== undefined
-            ? `${formatNumber(data.totalAtTime)} of ${formatNumber(data.targetAtTime)}`
+            ? data.superseded
+              ? `${formatNumber(data.totalAtTime)} of ${formatNumber(data.targetAtTime)} · later corrected`
+              : `${formatNumber(data.totalAtTime)} of ${formatNumber(data.targetAtTime)}`
             : undefined,
-        tone: "bg-crimson/10 text-crimson",
+        tone: data.superseded ? "bg-muted text-muted-foreground" : "bg-crimson/10 text-crimson",
       };
     case "target_changed":
       return {
@@ -165,6 +172,16 @@ function describeEvent(e: JourneyEvent): {
         description:
           data.totalAtTime !== undefined ? `${formatNumber(data.totalAtTime)} total` : undefined,
         tone: "bg-gold/15 text-gold-deep",
+      };
+    case "progress_corrected":
+      return {
+        icon: RotateCcw,
+        title: "Progress corrected",
+        description:
+          data.previousTotal !== undefined && data.totalAtTime !== undefined && data.targetAtTime !== undefined
+            ? `${formatNumber(data.previousTotal)} → ${formatNumber(data.totalAtTime)} of ${formatNumber(data.targetAtTime)}`
+            : undefined,
+        tone: "bg-muted text-foreground",
       };
     case "reopened":
       return {

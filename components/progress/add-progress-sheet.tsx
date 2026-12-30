@@ -15,6 +15,7 @@ import { useCelebration, pickCelebration } from "@/components/celebration/celebr
 import { TasbihDatePicker } from "@/components/date/tasbih-date-picker";
 import { useEnsureFocusVisible } from "@/lib/keyboard/use-keyboard-viewport";
 import type { Tracker } from "@/lib/data/types";
+import { ARCHIVED_PROGRESS_MESSAGE, trackerAcceptsNewProgress } from "@/lib/progress/status";
 
 /**
  * Draft state is a pure local session (Phase 4A regression test in place).
@@ -46,9 +47,11 @@ export function AddProgressSheet({
   const { celebrate } = useCelebration();
 
   const active = React.useMemo(
-    () => trackers.filter((t) =>
-      t.status === "active" || t.status === "completed" || t.id === initialTrackerId
-    ),
+    () => trackers.filter((t) => {
+      if (t.status === "archived") return false;
+      if (t.status === "paused") return t.id === initialTrackerId;
+      return t.status === "active" || t.status === "completed" || t.id === initialTrackerId;
+    }),
     [trackers, initialTrackerId],
   );
 
@@ -114,7 +117,7 @@ export function AddProgressSheet({
   }, [entries, recentAmounts, selected]);
 
   async function submit() {
-    if (!selected || !Number.isFinite(numeric) || numeric <= 0 || submittingRef.current) return;
+    if (!selected || !trackerAcceptsNewProgress(selected.status) || !Number.isFinite(numeric) || numeric <= 0 || submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
     const draft = { amount: numeric, entryDate: dateKey, note: note.trim() || undefined };
@@ -128,6 +131,7 @@ export function AddProgressSheet({
         entryDate: draft.entryDate,
         note: draft.note,
       });
+      if (!result.entry) throw new Error(result.rejected?.message ?? "Couldn't save");
       onOpenChange(false);
       const celebration = pickCelebration(result.newMilestones, result.completed);
       if (celebration) {
@@ -143,7 +147,7 @@ export function AddProgressSheet({
           action: {
             label: "Undo",
             onClick: () => {
-              void deleteEntry(result.entry.id);
+              void deleteEntry(result.entry!.id);
             },
           },
         });
@@ -175,7 +179,19 @@ export function AddProgressSheet({
             <SheetDescription>How much did you complete?</SheetDescription>
           </SheetHeader>
 
-          {active.length === 0 && (
+          {selected?.status === "archived" && (
+            <div className="mb-4 rounded-2xl border border-border/60 bg-muted/30 p-4 text-sm text-muted-foreground">
+              {ARCHIVED_PROGRESS_MESSAGE}
+            </div>
+          )}
+
+          {selected?.status === "paused" && (
+            <div className="mb-4 rounded-2xl border border-border/60 bg-muted/30 p-4 text-sm text-muted-foreground">
+              This goal is paused. Recording progress will keep it paused.
+            </div>
+          )}
+
+          {active.length === 0 && selected?.status !== "archived" && (
             <div className="rounded-2xl border border-border/60 bg-muted/30 p-4 text-center text-sm text-muted-foreground">
               You don't have an active goal yet. Create one first, then add progress from your dashboard.
             </div>
@@ -244,7 +260,7 @@ export function AddProgressSheet({
               className="w-full"
               pending={submitting}
               pendingLabel="Adding…"
-              disabled={!selected || numeric <= 0}
+              disabled={!selected || !trackerAcceptsNewProgress(selected.status) || numeric <= 0}
               onClick={submit}
             >
               {numeric > 0 ? `Add ${formatNumber(numeric)}` : "Add progress"}

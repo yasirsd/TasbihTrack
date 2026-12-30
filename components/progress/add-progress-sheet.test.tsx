@@ -172,6 +172,16 @@ describe("AddProgressSheet — draft state survives data refreshes", () => {
     expect(input.value).toBe("123");
   });
 
+  it("explains that an archived goal cannot receive new progress", async () => {
+    trackersState.current = [{ id: "archived", name: "Archived goal", status: "archived" }];
+    const { getByText } = render(
+      <AddProgressSheet open onOpenChange={() => undefined} initialTrackerId="archived" />,
+    );
+    expect(getByText("This goal is archived. Restore it before adding progress.")).toBeTruthy();
+    const submit = [...document.querySelectorAll("button")].find((button) => button.textContent === "Add progress");
+    expect(submit?.disabled).toBe(true);
+  });
+
   it("preserves a paused goal explicitly opened from its card", async () => {
     trackersState.current.push({ id: "paused", name: "Paused goal", status: "paused" });
     const { getByLabelText, getByText } = render(
