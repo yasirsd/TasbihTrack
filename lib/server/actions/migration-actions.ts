@@ -5,6 +5,7 @@ import { boundedArray } from "./bounded-array";
 import { z } from "zod";
 import { withTransaction } from "@/lib/server/db";
 import { requireUser, AuthError } from "@/lib/server/session";
+import { logServerError } from "@/lib/server/safe-log";
 import { crossedMilestones } from "@/lib/calculations/milestones";
 import { markCompleted } from "@/lib/server/tracker-helpers";
 
@@ -120,16 +121,16 @@ export async function importLocalDataAction(
   } catch (err) {
     if (err instanceof AuthError)
       return fail("unauthorized", "Please sign in and try again.");
-    console.error("importLocalDataAction: unexpected auth error", err);
+    logServerError("importLocalDataAction: unexpected auth error", err);
     return fail("internal", "We couldn't import your local progress.");
   }
 
   const parsed = localPayloadSchema.safeParse(payload);
   if (!parsed.success) {
-    console.error(
-      "importLocalDataAction: invalid payload",
-      parsed.error.issues.slice(0, 5),
-    );
+    console.error("importLocalDataAction: invalid payload", {
+      issueCount: parsed.error.issues.length,
+      codes: parsed.error.issues.slice(0, 5).map((issue) => issue.code),
+    });
     return fail(
       "invalid_payload",
       "That local data looks unfamiliar. Nothing was changed.",

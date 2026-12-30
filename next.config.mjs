@@ -32,6 +32,13 @@ const nextConfig = {
         value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
       },
     ];
+    // Production HTTPS only. Browsers ignore HSTS on local HTTP. No preload.
+    if (process.env.NODE_ENV === "production") {
+      baseline.push({
+        key: "Strict-Transport-Security",
+        value: "max-age=31536000; includeSubDomains",
+      });
+    }
     return [
       {
         source: "/:path*",

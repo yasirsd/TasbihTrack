@@ -13,6 +13,7 @@ import {
   type AuthenticatedUser,
 } from "@/lib/server/session";
 import { passwordSchema, usernameSchema } from "@/lib/validation";
+import { logServerError } from "@/lib/server/safe-log";
 import type {
   AvatarConfig,
   Gender,
@@ -121,7 +122,7 @@ export async function registerAction(
     if (err instanceof UsernameTakenError) {
       return { ok: false, code: "username_taken", error: "That username is already taken." };
     }
-    console.error("registerAction failed", err);
+    logServerError("registerAction failed", err);
     return { ok: false, code: "internal", error: "Something went wrong. Please try again." };
   }
 }
@@ -234,7 +235,7 @@ export async function changePasswordAction(
     const refreshed = (await getCurrentUser())!;
     return { ok: true, user: toPublic(refreshed) };
   } catch (err) {
-    console.error("changePasswordAction", err);
+    logServerError("changePasswordAction", err);
     return { ok: false, code: "internal", error: "Couldn't change password." };
   }
 }
@@ -252,7 +253,7 @@ export async function updatePreferencesAction(
     const refreshed = (await getCurrentUser())!;
     return { ok: true, user: toPublic(refreshed) };
   } catch (err) {
-    console.error("updatePreferencesAction", err);
+    logServerError("updatePreferencesAction", err);
     return { ok: false, code: "internal", error: "Couldn't update preferences." };
   }
 }
@@ -346,7 +347,7 @@ export async function updateProfileAction(raw: unknown): Promise<AuthActionResul
     const refreshed = (await getCurrentUser())!;
     return { ok: true, user: toPublic(refreshed) };
   } catch (err) {
-    console.error("updateProfileAction", err);
+    logServerError("updateProfileAction", err);
     return { ok: false, code: "internal", error: "Couldn't update profile." };
   }
 }
@@ -370,7 +371,7 @@ export async function deleteAccountAction(password: string): Promise<AuthActionR
     await destroyCurrentSession();
     return { ok: true };
   } catch (err) {
-    console.error("deleteAccountAction", err);
+    logServerError("deleteAccountAction", err);
     return { ok: false, code: "internal", error: "Couldn't delete account." };
   }
 }

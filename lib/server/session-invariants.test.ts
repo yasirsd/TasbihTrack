@@ -20,6 +20,16 @@ describe("session lookup performance invariants", () => {
     expect(src).toMatch(/last_seen_at < now\(\) - \(\$2\)::interval/);
   });
 
+  it("clears the session cookie with the same path and flags used at sign-in", () => {
+    const start = src.indexOf("export async function destroyCurrentSession");
+    expect(start).toBeGreaterThan(-1);
+    const body = src.slice(start, src.indexOf("export async function destroyAllOtherSessions"));
+    expect(body).toMatch(/path: "\/"/);
+    expect(body).toMatch(/httpOnly: true/);
+    expect(body).toMatch(/sameSite: "lax"/);
+    expect(body).toMatch(/maxAge: 0/);
+  });
+
   it("keeps password_hash available for credential changes", () => {
     const auth = readFileSync(
       path.join(process.cwd(), "lib/server/actions/auth-actions.ts"),

@@ -109,7 +109,15 @@ export async function destroyCurrentSession(): Promise<void> {
   if (raw) {
     await query(`delete from sessions where token_hash = $1`, [hashToken(raw)]);
   }
-  jar.delete(COOKIE_NAME);
+  // Match the attributes used when the cookie was set so browsers drop it.
+  jar.set(COOKIE_NAME, "", {
+    httpOnly: true,
+    secure: env.isProduction,
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(0),
+    maxAge: 0,
+  });
 }
 
 export async function destroyAllOtherSessions(userId: string): Promise<void> {
