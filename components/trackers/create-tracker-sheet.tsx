@@ -94,6 +94,7 @@ export function CreateTrackerSheet({
         arabicText: arabic.trim() || undefined,
         description: description.trim() || undefined,
         targetDate: targetDate || undefined,
+        entryDate: todayKey(),
       });
       toast({ title: "Goal created", tone: "success" });
       onOpenChange(false);

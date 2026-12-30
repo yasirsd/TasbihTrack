@@ -54,6 +54,7 @@ export const createTrackerSchema = z.object({
   dailyTarget: positiveIntSchema.optional(),
   targetDate: dateKeySchema.optional(),
   startingProgress: positiveIntSchema.optional(),
+  entryDate: dateKeySchema.optional(),
 });
 
 export const updateTrackerSchema = z.object({

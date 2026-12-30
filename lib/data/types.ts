@@ -127,6 +127,7 @@ export interface CreateTrackerInput {
   dailyTarget?: number;
   targetDate?: string;
   startingProgress?: number;
+  entryDate?: string;
 }
 
 /**

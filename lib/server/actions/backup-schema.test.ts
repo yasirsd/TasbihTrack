@@ -106,6 +106,18 @@ describe("backupPayloadSchema", () => {
     expect(backupPayloadSchema.safeParse(tooManyEntries).success).toBe(false);
   });
 
+  it("rejects an entry date that is not a calendar key", () => {
+    const p = validPayload();
+    p.entries[0].entryDate = "30-12-2026";
+    expect(backupPayloadSchema.safeParse(p).success).toBe(false);
+  });
+
+  it("rejects an entry whose goal is missing from the same backup", () => {
+    const p = validPayload();
+    p.entries[0].trackerExternalId = "22222222-2222-2222-2222-222222222222";
+    expect(backupPayloadSchema.safeParse(p).success).toBe(false);
+  });
+
   it("strips unknown fields rather than rejecting the whole payload", () => {
     // Zod strips unknown keys by default — good, this means adding new
     // optional fields in a later version won't break older importers, and

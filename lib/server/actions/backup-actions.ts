@@ -103,15 +103,17 @@ export async function importBackupAction(raw: unknown): Promise<{ trackers: numb
       );
       if (t.externalId) idMap.set(t.externalId, inserted.rows[0].id);
     }
+    let insertedEntries = 0;
     for (const e of data.entries) {
       const trackerId = idMap.get(e.trackerExternalId);
-      if (!trackerId) continue;
+      if (!trackerId) throw new Error("Invalid backup file.");
       await client.query(
         `insert into progress_entries (user_id, tracker_id, amount, entry_date, note, created_at)
          values ($1, $2, $3, $4, $5, coalesce($6, now()))`,
         [user.id, trackerId, e.amount, e.entryDate, e.note ?? null, e.createdAt ?? null],
       );
+      insertedEntries++;
     }
-    return { trackers: data.trackers.length, entries: data.entries.length };
+    return { trackers: data.trackers.length, entries: insertedEntries };
   });
 }

@@ -54,7 +54,7 @@ export default function ProfilePage() {
   const { session, service } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const { reload } = useData();
+  const { reload, pendingCount } = useData();
   const [showChangePw, setShowChangePw] = React.useState(false);
   const [showDelete, setShowDelete] = React.useState(false);
   const [pendingBackup, setPendingBackup] = React.useState<
@@ -105,6 +105,15 @@ export default function ProfilePage() {
 
   async function confirmRestore() {
     if (!pendingBackup) return;
+    if (pendingCount > 0) {
+      toast({
+        title: "Sync pending progress first",
+        description: "Restore is paused while this device still has unsynced entries.",
+        tone: "destructive",
+      });
+      setPendingBackup(null);
+      return;
+    }
     try {
       await importBackupAction(pendingBackup);
       await reload();

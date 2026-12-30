@@ -23,7 +23,7 @@ export const backupPayloadSchema = z.object({
         description: z.string().max(500).optional(),
         targetCount: z.number().int().positive(),
         dailyTarget: z.number().int().positive().optional(),
-        targetDate: z.string().optional(),
+        targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date.").optional(),
         status: z.enum(["active", "paused", "completed", "archived"]),
         isPinned: z.boolean().optional(),
         sortOrder: z.number().int().optional(),
@@ -36,12 +36,25 @@ export const backupPayloadSchema = z.object({
       z.object({
         trackerExternalId: z.string(),
         amount: z.number().int().positive(),
-        entryDate: z.string(),
+        entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date."),
         note: z.string().max(500).optional(),
         createdAt: z.string().optional(),
       }),
       BACKUP_MAX_ENTRIES,
     ),
+}).superRefine((data, ctx) => {
+  const trackerIds = new Set(
+    data.trackers.map((tracker) => tracker.externalId).filter((id): id is string => Boolean(id)),
+  );
+  data.entries.forEach((entry, index) => {
+    if (!trackerIds.has(entry.trackerExternalId)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Backup entry does not match a goal in this file.",
+        path: ["entries", index, "trackerExternalId"],
+      });
+    }
+  });
 });
 
 export type CloudBackupPayload = z.infer<typeof backupPayloadSchema>;

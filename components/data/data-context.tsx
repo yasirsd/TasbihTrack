@@ -494,35 +494,39 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           setDailyTotals(prev => applyDailyDelta(prev, input.trackerId, optimistic.entryDate, -optimistic.amount));
           throw error;
         }
-        await refreshPending();
       };
 
+      // Persist the UUID before the network attempt so a refresh, lost
+      // response, or aborted request can replay the same logical operation.
+      await enqueueLocal();
+
       if (!isOnline()) {
-        await enqueueLocal();
+        await refreshPending();
         return { entry: optimistic, newMilestones: [], completed: false };
       }
 
       try {
         const result = await cloudRepositories.createEntry({ ...input, clientId: id });
+        await dequeueWrite(id).catch(() => undefined);
         commitEntries((prev) => prev.map((e) => (e.id === id ? result.entry : e)));
+        await refreshPending();
         return result;
       } catch (err) {
         if (err instanceof UnauthorizedError) {
-          commitEntries((prev) => prev.filter((e) => e.id !== id));
-          setDailyTotals((prev) =>
-            applyDailyDelta(prev, input.trackerId, optimistic.entryDate, -optimistic.amount),
-          );
+          await refreshPending();
           await service.signOut().catch(() => undefined);
           throw err;
         }
         if (isNetworkError(err)) {
-          await enqueueLocal();
+          await refreshPending();
           return { entry: optimistic, newMilestones: [], completed: false };
         }
+        await dequeueWrite(id).catch(() => undefined);
         commitEntries((prev) => prev.filter((e) => e.id !== id));
         setDailyTotals((prev) =>
           applyDailyDelta(prev, input.trackerId, optimistic.entryDate, -optimistic.amount),
         );
+        await refreshPending();
         throw err;
       }
     },

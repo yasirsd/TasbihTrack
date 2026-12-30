@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { registrationSchema } from "@/lib/server/actions/auth-schemas";
 import { recoveryRedeemSchema, ownerPasswordSchema } from "@/lib/server/actions/recovery-schemas";
 import {
+  createTrackerSchema,
   newPasswordSchema,
   passwordSchema,
   positiveIntSchema,
@@ -87,5 +88,19 @@ describe("Zod 4 compatibility", () => {
     expect(uuidSchema.safeParse("11111111-1111-1111-1111-111111111111").success).toBe(true);
     expect(uuidSchema.safeParse("not-a-uuid").success).toBe(false);
     expect(uuidSchema.safeParse("not-a-uuid").error?.issues[0]?.message).toBe("Invalid uuid");
+  });
+
+  it("accepts a device calendar date on tracker creation", () => {
+    expect(createTrackerSchema.safeParse({
+      name: "Phase5C goal",
+      targetCount: 100,
+      startingProgress: 10,
+      entryDate: "2026-12-30",
+    }).success).toBe(true);
+    expect(createTrackerSchema.safeParse({
+      name: "Phase5C goal",
+      targetCount: 100,
+      entryDate: "30-12-2026",
+    }).success).toBe(false);
   });
 });

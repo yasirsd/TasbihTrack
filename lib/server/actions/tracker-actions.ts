@@ -200,7 +200,7 @@ export async function createTrackerAction(input: CreateTrackerInput): Promise<Tr
     );
 
     if (parsed.startingProgress && parsed.startingProgress > 0) {
-      const today = todayLocalKey();
+      const today = parsed.entryDate ?? todayLocalKey();
       await client.query(
         `insert into progress_entries (user_id, tracker_id, amount, entry_date, note)
          values ($1, $2, $3, $4, $5)`,
