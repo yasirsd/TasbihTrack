@@ -178,7 +178,7 @@ Entries rose from the Phase 4B restore count because later browser checks append
 
 1. `d3072f3` Patch safely remediable development dependency advisories.
 2. `c8a93fe` Harden session cookie clearing, server logs, and production HSTS.
-3. The review commit that records this document, the HTML copy, status and roadmap.
+3. `8c0559f` Record the Phase 5A security and dependency review.
 
 Production was not pushed.
 
