@@ -1,6 +1,6 @@
 # 1011 Tracker status · 30 December 2026
 
-**Phase 5A security and dependency remediation passed locally. Production remains unchanged.** Start with [the Phase 5A review](PHASE5A_SECURITY_REVIEW.md), [standalone HTML](PHASE5A_SECURITY_REVIEW.html), [Phase 4B preflight](PHASE4B_RELEASE_PREFLIGHT.md), [production migration guide](PHASE4B_PRODUCTION_MIGRATION_GUIDE.md), [Phase 4A review](PHASE4_ACCOUNT_RECOVERY.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
+**Phase 5B remaining security improvements passed locally. Production remains unchanged.** Start with [the Phase 5B review](PHASE5B_SECURITY_REVIEW.md), [standalone HTML](PHASE5B_SECURITY_REVIEW.html), [Phase 5A review](PHASE5A_SECURITY_REVIEW.md), [Phase 4B preflight](PHASE4B_RELEASE_PREFLIGHT.md), [production migration guide](PHASE4B_PRODUCTION_MIGRATION_GUIDE.md), [Phase 4A review](PHASE4_ACCOUNT_RECOVERY.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
 
 | Phase | Verified position |
 | --- | --- |
@@ -11,7 +11,7 @@
 | 4 | Owner-assisted recovery implemented locally. |
 | 4A | Authenticator replacement, security verification, UI refinement and backup compatibility verified locally. 324 tests passed. Owner accepted the implementation and UI for release preparation. |
 | 4B | Offline reset, authenticator replacement, migration rehearsal and the recovery-sequence privilege correction passed locally. Production backup remains deferred until the final release. |
-| 5 | Phase 5A patched safely remediable development advisories, upgraded Happy DOM, sanitized logs, aligned session-cookie clearing and added production HSTS. 339 tests passed. Zod 3.x, the Vitest 2 stack and the 6-character password minimum remain. |
+| 5 | Phase 5A patched safely remediable development advisories and closed logging, cookie and HSTS gaps. Phase 5B applied the owner password decision, upgraded Zod to 4.6.7 and Vitest to 4.1.12, and enforced a locally validated CSP. 348 tests passed. The 6-character minimum remains. |
 | 6 | Group requirements recorded. No implementation. |
 | 7 | Production release is live. Installed-device certification remains outstanding. |
 
@@ -19,4 +19,4 @@
 
 Capture branch, status, refs, reflogs and untracked files before any refresh. Compare against the recovery section and git log since abf9e4c. Preserve .local evidence privately. The modified tsconfig.tsbuildinfo, nine scripts/_phase3-* scratch probes, scripts/_phase4-seed-history.mjs and scripts/lib/inject-hidden-input.ps1 were inherited. Do not stage them with application changes. Reuse the existing cluster after verifying the three synthetic bench accounts. Local recovery validation may also use recowner and recuser. Do not reseed to reproduce original counts. Run targeted gates, then follow AGENTS.md.
 
-Production remains the previously released `abf9e4c` baseline until the owner authorizes a later release. Do not apply migrations 0006 or 0007, provision a real owner, push or deploy without new express authorization. Do not implement the proposed password policy until the owner approves it.
+Production remains the previously released `abf9e4c` baseline until the owner authorizes a later release. Do not apply migrations 0006 or 0007, provision a real owner, push or deploy without new express authorization. The owner password decision is recorded in PHASE5B_SECURITY_REVIEW.md: keep the 6-character minimum, and reject newly chosen passwords longer than 72 UTF-8 bytes.

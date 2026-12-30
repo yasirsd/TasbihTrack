@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1011 Tracker · Phase 5B security review</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;background:#f7f5f1;color:#24262b;margin:0}main{width:min(1120px,93%);margin:32px auto 100px}header{padding:clamp(22px,5vw,65px);background:#36202a;color:white;border-radius:26px;border-top:7px solid #c72447}header b{color:#ffc497;font-size:12px;letter-spacing:.16em}h1{font-size:clamp(32px,6vw,70px);line-height:1.05;letter-spacing:-.045em;margin:24px 0 0}header+p{color:#73535b;font-size:14px}h2{margin:46px 0 16px;letter-spacing:-.025em;font-size:clamp(21px,3vw,29px);line-height:1.2}span.num{font:600 14px monospace;margin-right:14px;color:#ad1d3b}p,ol,ul{max-width:86ch;overflow-wrap:anywhere}li{margin:8px auto}h2:first-of-type+p{background:#fff3de;border-left:4px solid #cc7a17;padding:20px;font-weight:600;border-radius:4px 16px 16px 4px}.grid{overflow:auto;border-radius:14px;border:1px solid #e3dcd7;background:white;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 12px;vertical-align:top}th{background:#572739;color:white}td:first-child{font-weight:650;color:#7d1b3b;min-width:108px}tr:nth-child(odd){background:#fbf7f4}@media print{body{background:white}main{width:100%;margin:0}.grid{overflow:visible}td,th{padding:4px;font-size:9px}*{print-color-adjust:exact}}
+pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;overflow:auto;font-size:13px}
+</style>
+<main>
+<header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 5B<br>Security review</h1></header>
+<p>30 December 2026 · Local development only · Synthetic accounts only</p>
+<h2><span class="num">01</span>Decision</h2>
+<p><strong>Phase 5B is complete locally. Production remains unchanged.</strong> The owner password decision is applied, Zod and the test stack are on patched compatible versions, and an application Content-Security-Policy is enforced after local Report-Only validation. The application is not completely secure merely because these checks passed. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.</p>
+<h2><span class="num">02</span>Executive summary</h2>
+<p>The owner kept the 6-character minimum and rejected composition rules, forced resets and expiration. Newly chosen passwords are now rejected when they exceed 72 UTF-8 bytes, so bcrypt cannot silently truncate a new password. Sign-in, current-password checks and owner reauthentication still accept existing hashes, including passwords longer than 72 bytes.</p>
+<p>Zod moved from 3.25.76 to 4.6.7. Validation messages, import bounds and inferred types were preserved. <code>z.guid()</code> keeps the Zod 3 UUID acceptance of any 8-4-4-4-12 hex value.</p>
+<p>The previous Vitest 4 install failed in npm 10.9.9 with <code>Cannot read properties of null (reading 'edgesOut')</code>. The same arborist crash reproduced. A one-off npm 11.7.0 install of <code>vitest@4.1.12</code> and <code>vite@6.4.6</code> succeeded. <code>environmentMatchGlobs</code> was replaced with Vitest projects. All 348 tests passed. <code>npm audit fix --force</code> was not used.</p>
+<p>CSP was designed for Next.js inline bootstrap scripts, the appearance prepaint script, the service worker, blob confetti workers and same-origin avatars. It was checked locally as Report-Only, then enforced. No nonce middleware was added.</p>
+<p>Login throttling remains 8 failures per username in 15 minutes. Family members sharing Wi-Fi are not locked out by another person's failures. Ordinary users gained no extra authentication step.</p>
+<p>Dashboard decoded payload for <code>bench_large</code> stayed 65,140 bytes. Warm startup and progress feedback stayed in the same range across 7 samples.</p>
+<h2><span class="num">03</span>Baseline</h2>
+<div class="grid"><table><tr><th>Item</th><th>Value</th></tr>
+<tr><td>Local HEAD at start</td><td><code>61ba802</code> on <code>main</code></td></tr>
+<tr><td><code>origin/main</code></td><td><code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code></td></tr>
+<tr><td>Tests at start</td><td>339 passing</td></tr>
+<tr><td>Production</td><td>Unchanged at <code>abf9e4c</code></td></tr>
+<tr><td>Working tree leftovers preserved</td><td><code>tsconfig.tsbuildinfo</code> and inherited scratch scripts</td></tr></table></div>
+<h2><span class="num">04</span>Owner password decision</h2>
+<p>Applied only to newly chosen passwords: registration, password change and recovery reset.</p>
+<div class="grid"><table><tr><th>Rule</th><th>Decision</th></tr>
+<tr><td>Minimum length</td><td>6 characters, unchanged</td></tr>
+<tr><td>Numeric-only or alphabetic-only</td><td>Allowed</td></tr>
+<tr><td>Uppercase, symbols, composition</td><td>Not required</td></tr>
+<tr><td>Spaces, paste, password managers</td><td>Retained</td></tr>
+<tr><td>Forced reset or expiration</td><td>None</td></tr>
+<tr><td>Existing accounts</td><td>Compatible</td></tr>
+<tr><td>Newly chosen maximum</td><td>72 UTF-8 bytes. Longer values are rejected with <code>Password is too long.</code></td></tr>
+<tr><td>Sign-in and current-password checks</td><td>Still 6 to 256 characters, including existing passwords longer than 72 bytes</td></tr>
+<tr><td>Owner MFA, session protection, rate limiting</td><td>Retained</td></tr></table></div>
+<p><code>passwordSchema</code> remains the sign-in and current-password schema. <code>newPasswordSchema</code> is used by registration, password change and recovery reset. Hints still say “At least 6 characters.”</p>
+<h2><span class="num">05</span>Zod 4 compatibility</h2>
+<p>Installed <code>zod@4.6.7</code>, which includes the 4.6.6 collection-size fix for GHSA-mrhx-c7xc-m3w5.</p>
+<div class="grid"><table><tr><th>Area</th><th>Change</th></tr>
+<tr><td><code>invalid_type_error</code></td><td>Replaced with Zod 4 <code>error</code>. The message remains <code>Must be a number.</code></td></tr>
+<tr><td>UUID checks</td><td>Zod 4 <code>z.string().uuid()</code> is RFC-strict. <code>z.guid()</code> preserves the previous 8-4-4-4-12 acceptance.</td></tr>
+<tr><td><code>z.infer</code></td><td>Unchanged</td></tr>
+<tr><td>Import bounds</td><td><code>boundedArray</code> still rejects oversized arrays before item parsing. The visit test still proves an oversized import never walks an item.</td></tr>
+<tr><td>Malformed input</td><td>Backup schema tests still reject null, primitives, arrays, unknown versions and invalid amounts.</td></tr></table></div>
+<h2><span class="num">06</span>Vitest and Vite</h2>
+<p>Installed at the start: <code>vitest@2.1.9</code>, Vite 5.4.21 as a Vitest transitive dependency, <code>happy-dom@21.0.4</code>.</p>
+<p><code>npm install -D vitest@4.1.12 vite@6.4.6</code> failed under the project's npm 10.9.9 with the same arborist <code>edgesOut</code> crash seen in Phase 5A. A one-off <code>npx npm@11.7.0 install -D vitest@4.1.12 vite@6.4.6</code> succeeded. After that, the project's npm 10.9.9 could read the lockfile. Global npm was not changed.</p>
+<p>Vitest 4 requires Vite 6. <code>vite@6.4.6</code> is now a direct devDependency. <code>environmentMatchGlobs</code> was replaced with two projects: <code>happy-dom</code> for component TSX tests, and <code>node</code> for the remaining suite. File parallelism stays off. Coverage was not reduced and no test was disabled. Vitest 4.1.12 no longer depends on tinypool. esbuild moved to 0.25.12.</p>
+<h2><span class="num">07</span>Content Security Policy</h2>
+<p>The policy is sent from <code>next.config.mjs</code> on every response:</p>
+<pre>default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'</pre>
+<div class="grid"><table><tr><th>Decision</th><th>Reason</th></tr>
+<tr><td>No nonce middleware</td><td>A nonce would force dynamic rendering on every request and would not match HTML cached by the service worker.</td></tr>
+<tr><td><code>script-src 'unsafe-inline'</code></td><td>Next.js injects inline bootstrap scripts. The appearance prepaint script is inline by design.</td></tr>
+<tr><td><code>style-src 'unsafe-inline'</code></td><td>Existing React inline styles.</td></tr>
+<tr><td><code>img-src 'self' data: blob:</code></td><td>Same-origin avatar PNGs.</td></tr>
+<tr><td><code>worker-src 'self' blob:</code></td><td>Service worker plus canvas-confetti blob workers.</td></tr>
+<tr><td>No <code>upgrade-insecure-requests</code></td><td>Local production verification uses HTTP.</td></tr>
+<tr><td>Header, not per-request work</td><td>Avoids extra runtime cost.</td></tr></table></div>
+<p>Local validation used the production build on <code>127.0.0.1:3014</code>. Report-Only produced no <code>securitypolicyviolation</code> events on sign-in, dashboard, history, insights, profile, recovery or the signed-in offline shell. Appearance prepaint ran, the service worker controlled the page, an avatar PNG loaded, and a blob worker started. The same pages then ran under the enforcing header with no violations. Add Progress still opened.</p>
+<h2><span class="num">08</span>Authentication protections</h2>
+<p>Login throttling is still stored in <code>login_attempts</code> by username: 8 failures in 15 minutes. It is not an IP lock, so one family member's failures do not block others on the same Wi-Fi.</p>
+<p>Session cookies remain HttpOnly, SameSite=Lax, and Secure in production. Remembered sessions last 60 days; otherwise the server TTL is 1 day. Owner MFA, recovery secrets and owner UUID checks are unchanged. Ordinary users still do not enroll in MFA.</p>
+<p>Recovery request and redeem limits remain partly IP-scoped: 15 requests per IP per hour and 10 redeems per IP per hour. That budget can be shared on family Wi-Fi. It was left unchanged so recovery abuse protection stays in place.</p>
+<h2><span class="num">09</span>Performance</h2>
+<p>Local production build, synthetic accounts, median of 7 samples. p95 is the nearest-rank value of those 7 samples. The limited profile uses 4× CPU throttling and a constrained network. The first before-change browser run timed out once on a dashboard prime wait; a retry completed. The first after-change browser run timed out the same way; a retry completed. Reported numbers are from the successful 7-sample runs.</p>
+<div class="grid"><table><tr><th>Measure, <code>bench_large</code></th><th>Phase 5B before</th><th>Phase 5B after</th></tr>
+<tr><td>Dashboard decoded response</td><td>65,140 bytes</td><td>65,140 bytes</td></tr>
+<tr><td>Warm startup, 390×844</td><td>138.5 ms, p95 150.5</td><td>144.5 ms, p95 203.2</td></tr>
+<tr><td>Throttled warm startup</td><td>698.5 ms, p95 756.4</td><td>713.8 ms, p95 805.3</td></tr>
+<tr><td>Progress visual feedback</td><td>54.3 ms, p95 57.8</td><td>55.7 ms, p95 60.9</td></tr>
+<tr><td>Throttled visual feedback</td><td>123.3 ms, p95 127.5</td><td>121.2 ms, p95 131.2</td></tr></table></div>
+<p>Dashboard First Load JS stayed 228 kB. Packed dashboard payload for <code>bench_large</code> was 63,588 bytes before and 63,589 bytes after, matching later synthetic history growth. Full history remained about 4.74 MB. No dedicated History optimization was started. Warm and throttled medians moved by a few to fifteen milliseconds. One after-change warm sample reached 203 ms. That variance is recorded.</p>
+<h2><span class="num">10</span>Verification</h2>
+<div class="grid"><table><tr><th>Gate</th><th>Result</th></tr>
+<tr><td><code>npm test</code></td><td>348 passed, 44 files. The previous 339 tests remain.</td></tr>
+<tr><td>Typecheck, lint, SQL lint, avatars</td><td>Pass</td></tr>
+<tr><td>Production build</td><td>Pass. Dashboard 197 B / 228 kB</td></tr>
+<tr><td>Database verification and schema summary</td><td>Pass, with the expected local UNKNOWN/WARNING checks</td></tr>
+<tr><td>Synthetic backup and isolated restore</td><td>Pass. <code>1011-local-20261230-122646.dump.enc</code>, users=5, trackers=39, entries=18744, events=290</td></tr>
+<tr><td>Browser performance, payload, offline PWA</td><td>Pass after the recorded prime-wait retries</td></tr>
+<tr><td>Account recovery regression</td><td>Pass. Integration tests and 33 Phase 4B browser checks</td></tr>
+<tr><td>Audits</td><td>Production and full audit: 0 vulnerabilities</td></tr></table></div>
+<h2><span class="num">11</span>Remaining risks</h2>
+<ul>
+<li>Passing tests and audits do not prove the application is completely secure.</li>
+<li>CSP still allows <code>'unsafe-inline'</code> scripts and styles because of Next.js bootstrap code and the appearance prepaint script.</li>
+<li>The password minimum remains 6 characters, by owner decision.</li>
+<li>Existing passwords longer than 72 bytes can still sign in; bcrypt still uses only the first 72 bytes of those older values.</li>
+<li>Recovery request and redeem limits still share an IP budget on family Wi-Fi.</li>
+<li>Large-account History still transfers the full account.</li>
+<li>Production remains on <code>abf9e4c</code>. Installed-device certification remains outstanding.</li>
+<li>Installing Vitest 4 on this machine needed a one-off npm 11 CLI because npm 10.9.9 crashed in arborist.</li>
+</ul>
+<h2><span class="num">12</span>Files, commits and next phase</h2>
+<p>Changed files: dependency manifests, Vitest projects config, password and Zod schemas, CSP headers, regression tests, this review, status and roadmap.</p>
+<p>Local commits: <code>a6b284c</code> password decision with Zod 4 and Vitest 4; <code>7ffde02</code> enforced CSP; this review. Production was not pushed.</p>
+<p>Phase 5B closes the deferred Zod and Vitest upgrades, applies the owner password decision, and adds a locally validated CSP. Dedicated History optimization, Group Tasbih, production migration, push and deployment remain unauthorized.</p>
+</main>
+</html>

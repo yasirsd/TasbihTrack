@@ -10,7 +10,7 @@
 | 4A · Recovery refinement | Accepted for release preparation | Authenticator replacement, security matrix, refined UI and dual-schema backup are documented in PHASE4_ACCOUNT_RECOVERY.md. |
 | 4B · Release preflight | Locally ready, production deferred | PHASE4B_RELEASE_PREFLIGHT.md records the final checks. Production backup and deployment remain deferred until the final release. |
 | 5 · Integrity and security | Phase 5A complete locally | PHASE5A_SECURITY_REVIEW.md records dependency dispositions, defensive fixes, the password-policy recommendation and remaining Zod/Vitest/CSP work. |
-| 5B · Remaining security | Recommended, not started | Owner password-policy decision, planned Zod 4 and Vitest 4 upgrades, CSP design and remaining offline integrity checks. |
+| 5B · Remaining security | Complete locally | PHASE5B_SECURITY_REVIEW.md records the owner password decision, Zod 4.6.7, Vitest 4.1.12, CSP enforcement and remaining advisories. |
 | 6 · Group Tasbih | Deferred design | Separate private group permissions and contributions from personal trackers. Require owner approval before implementation. |
 | 7 · Production certification | Partial | Production schema, encrypted backup, isolated restore, deployment mapping and `bom1` region are verified. Installed-device matrix remains outstanding. |
 
