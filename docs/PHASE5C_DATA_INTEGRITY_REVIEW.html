@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1011 Tracker · Phase 5C data integrity review</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;background:#f7f5f1;color:#24262b;margin:0}main{width:min(1120px,93%);margin:32px auto 100px}header{padding:clamp(22px,5vw,65px);background:#36202a;color:white;border-radius:26px;border-top:7px solid #c72447}header b{color:#ffc497;font-size:12px;letter-spacing:.16em}h1{font-size:clamp(32px,6vw,70px);line-height:1.05;letter-spacing:-.045em;margin:24px 0 0}header+p{color:#73535b;font-size:14px}h2{margin:46px 0 16px;letter-spacing:-.025em;font-size:clamp(21px,3vw,29px);line-height:1.2}span.num{font:600 14px monospace;margin-right:14px;color:#ad1d3b}p,ol,ul{max-width:86ch;overflow-wrap:anywhere}li{margin:8px auto}h2:first-of-type+p{background:#fff3de;border-left:4px solid #cc7a17;padding:20px;font-weight:600;border-radius:4px 16px 16px 4px}.grid{overflow:auto;border-radius:14px;border:1px solid #e3dcd7;background:white;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 12px;vertical-align:top}th{background:#572739;color:white}td:first-child{font-weight:650;color:#7d1b3b;min-width:108px}tr:nth-child(odd){background:#fbf7f4}img{max-width:min(390px,100%);border-radius:18px;border:1px solid #e3dcd7;margin:8px 12px 8px 0}pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;overflow:auto;font-size:13px}@media print{body{background:white}main{width:100%;margin:0}.grid{overflow:visible}td,th{padding:4px;font-size:9px}*{print-color-adjust:exact}}
+</style>
+<main>
+<header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 5C<br>Data integrity review</h1></header>
+<p>30 December 2026 · Local development only · Synthetic accounts only</p>
+<h2><span class="num">01</span>Decision</h2>
+<p><strong>Phase 5C is complete locally. Production remains unchanged.</strong> Personal Dhikr progress keeps a stable operation UUID, survives interrupted connectivity, and stays bound to the signed-in account. Two confirmed reliability defects were fixed: an in-flight online save could disappear on refresh, and a backup restore could discard unsynced writes. Starting progress now uses the device calendar date. No production database access, production backup, migration, owner provisioning, Vercel change, push or deployment was performed.</p>
+<h2><span class="num">02</span>Executive summary</h2>
+<p>PostgreSQL <code>progress_entries</code> remains the authoritative store. IndexedDB holds a credential-free dashboard snapshot and a per-user offline write queue. A logical contribution is identified by a client UUID that becomes <code>progress_entries.id</code>. The server inserts with <code>ON CONFLICT (id) DO NOTHING</code> and returns the existing row on replay, with <code>newMilestones=[]</code> so celebrations do not repeat. Two separate contributions stay separate even when amount and date match.</p>
+<p>The investigation confirmed two defects. First, an online save was written to IndexedDB only after a classified network error. Holding the server action, reloading, then aborting the request left neither a database row nor a queued write. Second, restore replaced tracker IDs while a pending write still targeted the old ID; after the probe the queued +43 was gone and the account total was the backup’s 4. Online saves are now queued before the network call and dequeued only after acknowledgement or a terminal rejection. Restore is refused while that account still has unsynced writes.</p>
+<p>Starting progress previously dated the opening entry with the Node process calendar. At 2026-12-29T20:00:00Z, Asia/Kolkata is already 30 December while UTC is still 29 December. The create-goal sheet now sends the device <code>todayKey()</code>.</p>
+<p>A clean <code>npm ci</code> from the committed lockfile succeeded with Node 22.23.4 and npm 10.9.9 in an isolated temporary directory. The working <code>node_modules</code> tree was left untouched.</p>
+<h2><span class="num">03</span>Baseline</h2>
+<div class="grid"><table><tr><th>Item</th><th>Value</th></tr>
+<tr><td>Local HEAD at start</td><td><code>96982d5</code> on <code>main</code></td></tr>
+<tr><td><code>origin/main</code></td><td><code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code></td></tr>
+<tr><td>Tests at start</td><td>348 passing</td></tr>
+<tr><td>Production</td><td>Unchanged at <code>abf9e4c</code></td></tr>
+<tr><td>Counts at start</td><td>users=5, trackers=39, entries=18,868, events=291</td></tr></table></div>
+<h2><span class="num">04</span>Progress data flow</h2>
+<pre>Add Progress sheet
+  → stable submission UUID
+  → client amount and date checks
+  → optimistic dashboard totals
+  → IndexedDB write_queue by user
+  → createEntryAction if online
+  → session user + tracker FOR UPDATE
+  → INSERT id ON CONFLICT DO NOTHING
+  → sum amounts and milestone events
+  → dequeue UUID
+  → dashboard packed daily totals
+  → History, Insights, journey, celebrations</pre>
+<p>PostgreSQL is authoritative. The dashboard reads packed daily totals and recent amounts. History and tracker detail request entry rows. Celebrations use the first successful insert.</p>
+<h2><span class="num">05</span>Scenario matrix</h2>
+<div class="grid"><table><tr><th>Scenario</th><th>Expected</th><th>Actual</th></tr>
+<tr><td>Double submission</td><td>One row</td><td>Pass. Double-click stored +5 once</td></tr>
+<tr><td>Identical contributions</td><td>Separate rows</td><td>Pass. Three +5 rows after the double-submit case</td></tr>
+<tr><td>Same UUID retry</td><td>Original row kept</td><td>Pass. Replay with amount 99 kept amount 10</td></tr>
+<tr><td>Refresh during saving</td><td>Write remains recoverable</td><td>Failed before the fix; pass after. Held queue 1, total 127 → 158</td></tr>
+<tr><td>Concurrent tabs / UUID replay</td><td>One row</td><td>Pass</td></tr>
+<tr><td>Near-goal concurrency</td><td>One completion</td><td>Pass. Total 24 / target 20</td></tr>
+<tr><td>Offline record, reload, reconnect</td><td>Queue survives and syncs once</td><td>Pass</td></tr>
+<tr><td>Session expiry and password reset</td><td>Queue kept for the original account</td><td>Pass</td></tr>
+<tr><td>Account switch</td><td>No cross-account queue or totals</td><td>Pass</td></tr>
+<tr><td>Import with pending writes</td><td>Unsynced write preserved</td><td>Failed before the fix; restore now refused until sync</td></tr>
+<tr><td>Malformed / version 1 backup</td><td>Rejected</td><td>Pass</td></tr>
+<tr><td>Leap day and year boundaries</td><td>Exact YYYY-MM-DD</td><td>Pass</td></tr>
+<tr><td>Clean lockfile install</td><td>npm 10.9.9 succeeds</td><td>Pass. 507 packages, 0 findings</td></tr></table></div>
+<h2><span class="num">06</span>Confirmed defects and fixes</h2>
+<p><strong>In-flight online save was not durable.</strong> The UUID entered IndexedDB only after a classified network error. Reloading while the action was held left an empty queue and no database row. Saves are now queued first and dequeued after acknowledgement or a terminal rejection.</p>
+<p><strong>Restore could discard unsynced progress.</strong> Import replaced tracker IDs while a queued write still targeted the old ID. Restore now stops while pending writes remain.</p>
+<p><strong>Starting progress used the server calendar.</strong> The create-goal sheet now sends the device date.</p>
+<p><strong>Backup import silently skipped unmatched entries.</strong> Version 2 files now require calendar dates and a matching goal in the same file. No migration was required.</p>
+<h2><span class="num">07</span>Aggregate counts</h2>
+<div class="grid"><table><tr><th>Point</th><th>Users</th><th>Trackers</th><th>Entries</th><th>Events</th></tr>
+<tr><td>Phase 5C start</td><td>5</td><td>39</td><td>18,868</td><td>291</td></tr>
+<tr><td>After before-change browser suite</td><td>5</td><td>39</td><td>19,005</td><td>291</td></tr>
+<tr><td>After synthetic restore check</td><td>5</td><td>39</td><td>19,008</td><td>291</td></tr>
+<tr><td>After after-change performance</td><td>5</td><td>39</td><td>19,095</td><td>291</td></tr></table></div>
+<p>Disposable <code>p5c*</code> accounts were removed after the probes. Bench fixtures were not reseeded. <code>tasbihtrack_dev</code> was not reset.</p>
+<h2><span class="num">08</span>Offline synchronization evidence</h2>
+<p>Local production build <code>ysGc9DHaW9EcefLj5o2Co</code>, Chrome headless, 390×844, timezone Asia/Kolkata. Offline writes kept their UUID across reload, synced once after reconnect, stayed hidden from the other account, and survived session deletion. Two tabs flushing one UUID stored one row. Service worker version is now <code>1011-v10</code>.</p>
+<p>IndexedDB can be evicted if the browser declines persistent storage. Clearing site data removes unsynced writes. The application does not clear IndexedDB to repair sync.</p>
+<p><img src="phase5c-screenshots/dashboard-before-390.png" alt="Synthetic dashboard before progress"><img src="phase5c-screenshots/offline-pending-390.png" alt="Offline pending write on a synthetic account"><img src="phase5c-screenshots/history-after-sync-390.png" alt="Dashboard after the queued writes synced"></p>
+<h2><span class="num">09</span>Dates, import and deletion</h2>
+<p>Client dates use the device calendar. Offline writes keep the date recorded at entry time. <code>node-pg</code> DATE values round-tripped correctly under UTC, America/New_York and Asia/Kolkata when formatted with local calendar parts. Export is scoped to the signed-in user. Import remains a confirmed replace. Version 1 files stay rejected. Account deletion clears only that user’s queue after the server delete succeeds.</p>
+<h2><span class="num">10</span>Performance</h2>
+<p>The first two before-change browser runs timed out on <code>timeout prime</code>; a third run completed. Dashboard First Load JS stayed 228 kB.</p>
+<div class="grid"><table><tr><th>Measure, bench_large</th><th>Phase 5B reported</th><th>Phase 5C before</th><th>Phase 5C after</th></tr>
+<tr><td>Dashboard decoded response</td><td>65,140 bytes</td><td>65,141 bytes</td><td>65,141 bytes</td></tr>
+<tr><td>Warm startup</td><td>144.5 ms</td><td>151.2 ms, p95 198.7</td><td>138.9 ms, p95 165.8</td></tr>
+<tr><td>Throttled warm startup</td><td>713.8 ms</td><td>719.6 ms, p95 834.7</td><td>743.7 ms, p95 820.2</td></tr>
+<tr><td>Progress visual feedback</td><td>55.7 ms</td><td>32.0 ms, p95 86.8</td><td>31.0 ms, p95 32.1</td></tr>
+<tr><td>Throttled visual feedback</td><td>121.2 ms</td><td>124.2 ms, p95 161.9</td><td>119.7 ms, p95 130.5</td></tr>
+<tr><td>End-to-end add</td><td>not separately reported</td><td>65.0 ms, p95 89.6</td><td>81.8 ms, p95 96.9</td></tr>
+<tr><td>Throttled end-to-end add</td><td>not separately reported</td><td>377.9 ms, p95 399.7</td><td>493.4 ms, p95 519.4</td></tr></table></div>
+<p>Visual feedback stayed in the same range. End-to-end add rose because the UUID is now written to IndexedDB before the server call. Dedicated History optimization remains Phase 5D.</p>
+<h2><span class="num">11</span>Verification</h2>
+<div class="grid"><table><tr><th>Gate</th><th>Result</th></tr>
+<tr><td><code>npm test</code></td><td>359 passed, 46 files</td></tr>
+<tr><td>Typecheck, lint, SQL lint, avatars, production build</td><td>Pass. Dashboard 228 kB First Load JS</td></tr>
+<tr><td>Database verification and schema summary</td><td>Pass, with the expected local UNKNOWN/WARNING checks</td></tr>
+<tr><td>Synthetic backup and isolated restore</td><td>Pass. entries=19,008</td></tr>
+<tr><td>Phase 5C browser, offline PWA, recovery regression</td><td>Pass</td></tr>
+<tr><td>Production and full audits</td><td>0 vulnerabilities</td></tr>
+<tr><td>Isolated <code>npm ci</code></td><td>Pass with npm 10.9.9</td></tr></table></div>
+<h2><span class="num">12</span>Remaining limitations and owner decisions</h2>
+<ul>
+<li>After five automatic flush failures, background retry stops. The write stays queued and Retry remains available.</li>
+<li>A pending write whose tracker was deleted stays queued and fails until Retry or account deletion.</li>
+<li>The server still accepts progress for a paused or archived tracker if a client sends that ID.</li>
+<li>Editing or deleting an entry does not rewrite earlier milestone events.</li>
+<li>Import remains replace-not-merge. Version 1 files stay rejected.</li>
+<li>Should paused or archived goals reject progress on the server?</li>
+<li>Should leftover queued writes for a deleted tracker be discarded automatically?</li>
+<li>Should entry edit and delete recompute journey milestones?</li>
+<li>Should restore remain replace-only, now that it waits for pending writes to sync?</li>
+</ul>
+<h2><span class="num">13</span>Phase 5D</h2>
+<p>Dedicated History optimization: reduce the large-account History transfer, keep exact totals and offline replay, and leave Group Tasbih unimplemented. Production backup, migration, push and deployment remain unauthorized.</p>
+</main>

@@ -11,6 +11,8 @@
 | 4B · Release preflight | Locally ready, production deferred | PHASE4B_RELEASE_PREFLIGHT.md records the final checks. Production backup and deployment remain deferred until the final release. |
 | 5 · Integrity and security | Phase 5A complete locally | PHASE5A_SECURITY_REVIEW.md records dependency dispositions, defensive fixes, the password-policy recommendation and remaining Zod/Vitest/CSP work. |
 | 5B · Remaining security | Complete locally | PHASE5B_SECURITY_REVIEW.md records the owner password decision, Zod 4.6.7, Vitest 4.1.12, CSP enforcement and remaining advisories. |
+| 5C · Data integrity | Complete locally | PHASE5C_DATA_INTEGRITY_REVIEW.md records UUID durability, offline recovery, restore safeguards and the remaining owner decisions. |
+| 5D · History optimization | Next | Reduce large-account History transfer without changing exact totals or offline replay. |
 | 6 · Group Tasbih | Deferred design | Separate private group permissions and contributions from personal trackers. Require owner approval before implementation. |
 | 7 · Production certification | Partial | Production schema, encrypted backup, isolated restore, deployment mapping and `bom1` region are verified. Installed-device matrix remains outstanding. |
 
