@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1011 Tracker · Phase 5C.1 integrity refinements</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;background:#f7f5f1;color:#24262b;margin:0}main{width:min(1120px,93%);margin:32px auto 100px}header{padding:clamp(22px,5vw,65px);background:#36202a;color:white;border-radius:26px;border-top:7px solid #c72447}header b{color:#ffc497;font-size:12px;letter-spacing:.16em}h1{font-size:clamp(32px,6vw,70px);line-height:1.05;letter-spacing:-.045em;margin:24px 0 0}header+p{color:#73535b;font-size:14px}h2{margin:46px 0 16px;letter-spacing:-.025em;font-size:clamp(21px,3vw,29px);line-height:1.2}span.num{font:600 14px monospace;margin-right:14px;color:#ad1d3b}p,ol,ul{max-width:86ch;overflow-wrap:anywhere}li{margin:8px auto}h2:first-of-type+p{background:#fff3de;border-left:4px solid #cc7a17;padding:20px;font-weight:600;border-radius:4px 16px 16px 4px}.grid{overflow:auto;border-radius:14px;border:1px solid #e3dcd7;background:white;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 12px;vertical-align:top}th{background:#572739;color:white}td:first-child{font-weight:650;color:#7d1b3b;min-width:108px}tr:nth-child(odd){background:#fbf7f4}img{max-width:min(390px,100%);border-radius:18px;border:1px solid #e3dcd7;margin:8px 12px 8px 0}pre{background:white;border:1px solid #e3dcd7;border-radius:12px;padding:14px;overflow:auto;font-size:13px}@media print{body{background:white}main{width:100%;margin:0}.grid{overflow:visible}td,th{padding:4px;font-size:9px}*{print-color-adjust:exact}}
+</style>
+<main>
+<header><b>1011 TRACKER &nbsp; / &nbsp; ENGINEERING REVIEW</b><h1>Phase 5C.1<br>Integrity refinements</h1></header>
+<p>30 December 2026 · Local development only · Synthetic accounts only</p>
+<h2><span class="num">01</span>Decision</h2>
+<p><strong>Phase 5C.1 is complete locally. Production remains unchanged.</strong> The four outstanding Phase 5C product decisions are implemented: paused and archived progress rules, recoverable unsynced writes after a confirmed tracker deletion, correction-driven milestone and completion recalculation, and a replace-only restore preview with pending-write safeguards. No production database access, production backup, production migration, owner provisioning, Vercel change, push or deployment was performed.</p>
+<h2><span class="num">02</span>Executive summary</h2>
+<p>PostgreSQL remains the authoritative store. IndexedDB still holds a credential-free dashboard snapshot and a per-user write queue. A contribution keeps its client UUID across retries, recovery moves and lost acknowledgements. Lifecycle rejections are returned as values so a production server action can classify a confirmed deletion or archive without relying on a digested error message.</p>
+<p>Paused goals accept intentional progress from tracker details and stay paused. Archived goals reject new progress until restored, and a write recorded offline before archival stays queued. A confirmed deletion stops automatic retry, keeps the contribution for the original account, and offers Move or Discard. Editing or deleting an entry recomputes totals, supersedes invalidated milestones, and reopens a goal that had completed only because the target was reached. Restore remains replace-only and now shows a comparison of the current account and the selected backup before confirmation.</p>
+<p>Additive migration <code>0008_progress_lifecycle.sql</code> records <code>progress_corrected</code> events and makes milestone uniqueness cycle-aware so a genuine later completion can be stored. Released migrations 0001–0007 were left unchanged.</p>
+<h2><span class="num">03</span>Baseline</h2>
+<div class="grid"><table><tr><th>Item</th><th>Value</th></tr>
+<tr><td>Local HEAD at start</td><td><code>85a0519</code> on <code>main</code></td></tr>
+<tr><td><code>origin/main</code></td><td><code>abf9e4c6abc906b64a3c33ae216a6b3a6699005f</code></td></tr>
+<tr><td>Tests at start</td><td>359 passing</td></tr>
+<tr><td>Service worker at start</td><td><code>1011-v10</code></td></tr>
+<tr><td>Production</td><td>Unchanged at <code>abf9e4c</code></td></tr>
+<tr><td>Counts at start</td><td>users=5, trackers=39, entries=19,182, events=293</td></tr></table></div>
+<h2><span class="num">04</span>Approved decision implementation matrix</h2>
+<div class="grid"><table><tr><th>Decision</th><th>Implementation</th><th>Result</th></tr>
+<tr><td>Active goals</td><td>Normal progress remains available</td><td>Pass</td></tr>
+<tr><td>Paused goals</td><td>Intentional progress from tracker details; the goal stays paused</td><td>Pass. Browser recorded +15 and left the goal paused</td></tr>
+<tr><td>Archived goals</td><td>Client and server reject new writes until restore</td><td>Pass</td></tr>
+<tr><td>Completed goals</td><td>A correction below target reopens the goal</td><td>Pass. 90 / 100, 90%</td></tr>
+<tr><td>Deleted tracker recovery</td><td>Confirmed deletion keeps the contribution for the original account</td><td>Pass. Two contributions, 540 recitations</td></tr>
+<tr><td>Move to another goal</td><td>Same UUID, original date and amount, explicit confirmation</td><td>Pass. Concurrent tabs stored one +33 row</td></tr>
+<tr><td>Discard</td><td>Removes only the selected queued contribution</td><td>Pass</td></tr>
+<tr><td>Corrections</td><td>Recompute totals, supersede milestones, record a later cycle</td><td>Pass</td></tr>
+<tr><td>Restore safeguards</td><td>Comparison preview, pending-write block, transactional replace</td><td>Pass</td></tr></table></div>
+<h2><span class="num">05</span>Data lifecycle</h2>
+<pre>Add Progress
+  → stable UUID in IndexedDB
+  → active, paused or completed: locked insert
+  → archived: reject and keep the queued write
+  → dequeue after acknowledgement
+
+Offline write later archived: keep blocked until restore
+Offline write later deleted: unsynced progress recovery
+  → Move with the same UUID
+  → Discard the selected write
+
+Edit or delete entry
+  → recompute total and milestones
+  → reopen a completed goal that falls below target
+
+Restore backup
+  → compare current account and backup
+  → block while pending writes remain
+  → replace trackers and entries in one transaction</pre>
+<p>Network errors, expired sessions and authorization failures stay ordinary retries. Recovery is visible only to the original account. The original queued write is removed only after the destination insert is acknowledged. A correction writes <code>progress_corrected</code> with the previous and new totals. Invalidated milestones stay in the journey as previously reached. Replay of the same UUID does not celebrate again. Archived goals are not unarchived by a correction.</p>
+<h2><span class="num">06</span>Regression results</h2>
+<p>Local production build <code>tlOCHMaPpPzygjJtcSG4-</code>, Chrome headless, timezone Asia/Kolkata, disposable <code>p5c1*</code> accounts.</p>
+<div class="grid"><table><tr><th>Scenario</th><th>Result</th></tr>
+<tr><td>Paused tracker progress</td><td>Pass. Status stayed paused, total 15</td></tr>
+<tr><td>Archived tracker rejection</td><td>Pass</td></tr>
+<tr><td>Offline progress followed by archival</td><td>Pass. Write kept blocked</td></tr>
+<tr><td>Offline progress followed by deletion</td><td>Pass. Two unresolved contributions kept</td></tr>
+<tr><td>Move, refresh, concurrent recovery, lost acknowledgement</td><td>Pass. Destination row stored once</td></tr>
+<tr><td>Discard confirmation and cancellation</td><td>Pass</td></tr>
+<tr><td>Account switching during recovery</td><td>Pass</td></tr>
+<tr><td>Correction reopen and legitimate recompletion</td><td>Pass. 90 / 100, then completed again</td></tr>
+<tr><td>Duplicate celebration prevention</td><td>Pass</td></tr>
+<tr><td>Restore preview, cancel, export, pending block</td><td>Pass</td></tr>
+<tr><td>320, 360, 390, 430 px and dark mode</td><td>Pass</td></tr></table></div>
+<h2><span class="num">07</span>Screenshots</h2>
+<p><img src="phase5c1-screenshots/paused-progress-390.png" alt="Paused goal still offering Add Progress"><img src="phase5c1-screenshots/archived-restriction-390.png" alt="Archived goal asking to restore before progress"><img src="phase5c1-screenshots/unsynced-recovery-390.png" alt="Unsynced progress recovery notice"><img src="phase5c1-screenshots/move-progress-390.png" alt="Move unsynced recitations to another goal"><img src="phase5c1-screenshots/discard-confirmation-390.png" alt="Discard confirmation for one unsynced contribution"><img src="phase5c1-screenshots/corrected-completion-390.png" alt="Goal reopened at 90 of 100 after a correction"><img src="phase5c1-screenshots/backup-comparison-390.png" alt="Restore comparison of current account and backup"><img src="phase5c1-screenshots/restore-warning-390.png" alt="Restore warning that existing goals and progress will be replaced"><img src="phase5c1-screenshots/restore-blocked-390.png" alt="Restore blocked while unsynced entries remain"><img src="phase5c1-screenshots/dark-mode-390.png" alt="Dashboard in dark mode"><img src="phase5c1-screenshots/small-screen-320.png" alt="Dashboard at 320 pixels"><img src="phase5c1-screenshots/small-screen-360.png" alt="Dashboard at 360 pixels"><img src="phase5c1-screenshots/small-screen-430.png" alt="Dashboard at 430 pixels"></p>
+<h2><span class="num">08</span>Aggregate counts</h2>
+<div class="grid"><table><tr><th>Point</th><th>Users</th><th>Trackers</th><th>Entries</th><th>Events</th></tr>
+<tr><td>Phase 5C.1 start</td><td>5</td><td>39</td><td>19,182</td><td>293</td></tr>
+<tr><td>After synthetic restore check</td><td>5</td><td>39</td><td>19,182</td><td>293</td></tr>
+<tr><td>After after-change performance, PWA and final browser suite</td><td>5</td><td>39</td><td>19,269</td><td>293</td></tr></table></div>
+<p>Disposable <code>p5c1*</code> accounts were removed after the probes. Bench fixtures were not reseeded. Isolated restore left <code>tasbihtrack_dev</code> unchanged.</p>
+<h2><span class="num">09</span>Performance</h2>
+<p>Local production build, synthetic <code>bench_large</code>, median of 7 samples. Dashboard startup still uses 3 compact queries and does not download full history.</p>
+<div class="grid"><table><tr><th>Measure, bench_large</th><th>Phase 5C reported</th><th>Phase 5C.1 before</th><th>Phase 5C.1 after</th></tr>
+<tr><td>Dashboard decoded response</td><td>65,141 bytes</td><td>65,141 bytes</td><td>65,141 bytes</td></tr>
+<tr><td>Dashboard First Load JS</td><td>228 kB</td><td>228 kB</td><td>229 kB</td></tr>
+<tr><td>Warm startup</td><td>138.9 ms</td><td>143.7 ms, p95 175.8</td><td>149.6 ms, p95 162.5</td></tr>
+<tr><td>Visual feedback</td><td>31.0 ms</td><td>30.8 ms, p95 33.1</td><td>30.0 ms, p95 40.5</td></tr>
+<tr><td>Throttled visual feedback</td><td>119.7 ms</td><td>111.6 ms, p95 129.9</td><td>110.7 ms, p95 142.2</td></tr>
+<tr><td>End-to-end add</td><td>81.8 ms</td><td>85.8 ms, p95 92.0</td><td>89.7 ms, p95 95.1</td></tr>
+<tr><td>Throttled warm startup</td><td>743.7 ms</td><td>661.3 ms, p95 718.2</td><td>678.2 ms, p95 723.0</td></tr>
+<tr><td>Throttled end-to-end add</td><td>493.4 ms</td><td>446.4 ms, p95 512.4</td><td>453.3 ms, p95 478.4</td></tr></table></div>
+<p>Packed dashboard payload remained 63,590 bytes. Dashboard First Load JS is 229 kB because Next.js rounds 228,500 bytes and above to 229 kB. Dedicated History optimization remains Phase 5D.</p>
+<h2><span class="num">10</span>Verification</h2>
+<div class="grid"><table><tr><th>Gate</th><th>Result</th></tr>
+<tr><td><code>npm test</code></td><td>379 passed, 50 files</td></tr>
+<tr><td>Typecheck, lint, SQL lint, avatars, production build</td><td>Pass. Dashboard 229 kB First Load JS</td></tr>
+<tr><td>Database verification, schema summary, recovery rehearsal</td><td>Pass, with the expected local UNKNOWN/WARNING checks</td></tr>
+<tr><td>Synthetic backup and isolated restore</td><td>Pass. entries=19,182</td></tr>
+<tr><td>Phase 5C.1 browser, offline PWA, recovery regression</td><td>Pass. Service worker 1011-v11</td></tr>
+<tr><td>Production and full audits</td><td>0 vulnerabilities</td></tr></table></div>
+<h2><span class="num">11</span>Remaining limitations</h2>
+<ul>
+<li>After five automatic flush failures, background retry stops. The write stays queued and Retry remains available.</li>
+<li>Restore can detect unsynced writes on this device only.</li>
+<li>A paused goal that reaches its target stays paused under the existing completion rule.</li>
+<li>Dashboard First Load JS is 229 kB against the Phase 5C 228 kB report.</li>
+<li>Large-account History still transfers the full account.</li>
+<li>Production remains on <code>abf9e4c</code>. Migration 0008 has been applied only on the local cluster.</li>
+</ul>
+<h2><span class="num">12</span>Local commits</h2>
+<p>1. <code>927504f</code> Keep paused, archived, deleted, and corrected progress recoverable. Production was not pushed.</p>
+<h2><span class="num">13</span>Phase 5D</h2>
+<p>Dedicated History optimization: reduce the large-account History transfer, keep exact totals and offline replay, and leave Group Tasbih unimplemented. Production backup, migration, push and deployment remain unauthorized.</p>
+</main>
