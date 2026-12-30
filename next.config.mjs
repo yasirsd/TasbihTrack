@@ -16,13 +16,26 @@ const nextConfig = {
     "/**/*": ["./certs/**/*"],
   },
   async headers() {
-    // Baseline hardening applied to every response. We intentionally do NOT
-    // ship a Content-Security-Policy here — Next 15 injects inline scripts
-    // for the RSC bootstrap and hydration payloads, so a naive CSP would
-    // break the app. `X-Frame-Options: DENY` + `Referrer-Policy` +
-    // `X-Content-Type-Options` + a minimal `Permissions-Policy` cover the
-    // highest-value protections (clickjacking, referrer leaks, MIME
-    // sniffing, incidental sensor access) without breaking anything.
+    // Next.js injects inline bootstrap scripts, and the appearance prepaint
+    // script is inline by design. A nonce would force dynamic rendering on
+    // every request and would not match HTML cached by the service worker.
+    // `unsafe-inline` is therefore required for scripts and styles.
+    // Local HTTP verification stays on http, so the policy does not upgrade requests.
+    const contentSecurityPolicy = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      "media-src 'self'",
+    ].join("; ");
     const baseline = [
       { key: "X-Frame-Options", value: "DENY" },
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -31,6 +44,7 @@ const nextConfig = {
         key: "Permissions-Policy",
         value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
       },
+      { key: "Content-Security-Policy", value: contentSecurityPolicy },
     ];
     // Production HTTPS only. Browsers ignore HSTS on local HTTP. No preload.
     if (process.env.NODE_ENV === "production") {
