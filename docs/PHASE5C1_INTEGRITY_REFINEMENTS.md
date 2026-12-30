@@ -196,6 +196,7 @@ Packed dashboard payload remained 63,590 bytes. Full history is about 4.80 MB af
 ## Local commits
 
 1. `927504f` Keep paused, archived, deleted, and corrected progress recoverable.
+2. `bf588a4` Record the Phase 5C.1 integrity refinements review.
 
 Production was not pushed.
 
