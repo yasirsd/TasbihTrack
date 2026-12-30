@@ -248,7 +248,7 @@ Visual feedback stayed in the same range. End-to-end add rose because the UUID i
 ## Local commits
 
 1. `04afaba` Keep progress writes durable across refresh, restore, and device dates.
-2. Phase 5C review, status and roadmap.
+2. `a4030b7` Record the Phase 5C data integrity and offline synchronization review.
 
 Production was not pushed.
 
