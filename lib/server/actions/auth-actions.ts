@@ -12,7 +12,7 @@ import {
   requireUser,
   type AuthenticatedUser,
 } from "@/lib/server/session";
-import { passwordSchema, usernameSchema } from "@/lib/validation";
+import { newPasswordSchema, passwordSchema, usernameSchema } from "@/lib/validation";
 import { logServerError } from "@/lib/server/safe-log";
 import type {
   AvatarConfig,
@@ -218,7 +218,7 @@ export async function changePasswordAction(
 ): Promise<AuthActionResult> {
   try {
     const user = await requireUser();
-    const p = passwordSchema.safeParse(next);
+    const p = newPasswordSchema.safeParse(next);
     if (!p.success)
       return { ok: false, code: "invalid_input", error: p.error.issues[0]?.message };
     const row = await queryOne<{ password_hash: string }>(

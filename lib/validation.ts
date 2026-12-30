@@ -8,23 +8,45 @@ export const usernameSchema = z
   .max(20, "Username must be 20 characters or fewer.")
   .regex(/^[a-z0-9_]+$/, "Use lowercase letters, numbers, and underscore only.");
 
+/** Sign-in, current-password, and owner reauthentication. Existing hashes stay valid. */
 export const passwordSchema = z
   .string()
   .min(6, "Password needs at least 6 characters.")
   .max(256, "Password is too long.");
+
+export const NEW_PASSWORD_MAX_UTF8_BYTES = 72;
+
+export function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+/**
+ * Newly chosen passwords for registration, password change, and recovery reset.
+ * bcrypt only uses the first 72 UTF-8 bytes, so a longer value is rejected
+ * instead of being truncated. Composition rules are not applied.
+ */
+export const newPasswordSchema = z
+  .string()
+  .min(6, "Password needs at least 6 characters.")
+  .refine((value) => utf8ByteLength(value) <= NEW_PASSWORD_MAX_UTF8_BYTES, {
+    message: "Password is too long.",
+  });
 
 export const dateKeySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date.");
 
 export const positiveIntSchema = z
-  .number({ invalid_type_error: "Must be a number." })
+  .number({ error: "Must be a number." })
   .int()
   .positive()
   .max(1_000_000_000_000, "That number is too large.");
 
+/** Zod 3 `z.string().uuid()` accepted any 8-4-4-4-12 hex value. */
+export const uuidSchema = z.guid({ error: "Invalid uuid" });
+
 export const createTrackerSchema = z.object({
-  clientId: z.string().uuid().optional(),
+  clientId: uuidSchema.optional(),
   name: z.string().trim().min(1, "Please give this goal a name.").max(120),
   arabicText: z.string().trim().max(300).optional(),
   description: z.string().trim().max(600).optional(),
@@ -35,7 +57,7 @@ export const createTrackerSchema = z.object({
 });
 
 export const updateTrackerSchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   name: z.string().trim().min(1).max(120).optional(),
   arabicText: z.string().trim().max(300).nullable().optional(),
   description: z.string().trim().max(600).nullable().optional(),
@@ -48,15 +70,15 @@ export const updateTrackerSchema = z.object({
 });
 
 export const createEntrySchema = z.object({
-  clientId: z.string().uuid().optional(),
-  trackerId: z.string().uuid(),
+  clientId: uuidSchema.optional(),
+  trackerId: uuidSchema,
   amount: positiveIntSchema,
   entryDate: dateKeySchema.optional(),
   note: z.string().trim().max(500).optional(),
 });
 
 export const updateEntrySchema = z.object({
-  id: z.string().uuid(),
+  id: uuidSchema,
   amount: positiveIntSchema.optional(),
   entryDate: dateKeySchema.optional(),
   note: z.string().trim().max(500).nullable().optional(),

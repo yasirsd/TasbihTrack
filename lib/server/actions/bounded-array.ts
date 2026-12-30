@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-// Zod 3's array.max reports an issue but still parses every element.
-export function boundedArray<T extends z.ZodTypeAny>(item: T, max: number) {
+// Reject oversized collections before item parsing. Zod 4.6.6+ also checks
+// array size before walking elements; this pre-check keeps the same bound
+// even if a later schema change walks items earlier.
+export function boundedArray<T extends z.ZodType>(item: T, max: number) {
   return z.unknown().refine(
     value => !Array.isArray(value) || value.length <= max,
     { message: "Array exceeds the import limit of " + max },

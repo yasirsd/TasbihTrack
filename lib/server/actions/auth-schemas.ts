@@ -1,7 +1,7 @@
 // Schemas + types shared between the server action file (which is
 // "use server" and may only export async functions) and any client consumer.
 import { z } from "zod";
-import { passwordSchema, usernameSchema } from "@/lib/validation";
+import { newPasswordSchema, usernameSchema } from "@/lib/validation";
 import type { PublicProfile, UserPreferences } from "@/lib/data/types";
 
 const trimmedName = (opts: { min: number; max: number; label: string }) =>
@@ -23,7 +23,7 @@ export const registrationSchema = z.object({
     .pipe(z.string().max(60, "Last name is too long.")),
   gender: z.enum(["male", "female", "prefer_not_to_say"]),
   username: usernameSchema,
-  password: passwordSchema,
+  password: newPasswordSchema,
 });
 export type RegistrationInput = z.infer<typeof registrationSchema>;
 
