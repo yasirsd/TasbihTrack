@@ -83,6 +83,15 @@ describe("groupByDay", () => {
     expect(groups[1].key).toBe(a);
     expect(groups[0].total).toBe(50);
   });
+
+  it("orders identical timestamps by id descending", () => {
+    const day = todayKey();
+    const groups = groupByDay([
+      { ...entry(10, day, "a"), createdAt: "2026-12-31T10:00:00.000Z" },
+      { ...entry(20, day, "b"), createdAt: "2026-12-31T10:00:00.000Z" },
+    ]);
+    expect(groups[0].entries.map((row) => row.id)).toEqual(["b", "a"]);
+  });
 });
 
 describe("last7DayPoints", () => {

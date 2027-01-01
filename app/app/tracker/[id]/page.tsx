@@ -6,7 +6,7 @@ import { ArrowLeft, Focus, MoreHorizontal, Pause, Play, Plus, Sparkles } from "l
 import { motion } from "motion/react";
 import { useAuth } from "@/components/auth/auth-context";
 import { useData } from "@/components/data/data-context";
-import { useEnsureEntries } from "@/components/data/use-ensure-entries";
+import { useHistoryPages } from "@/components/history/use-history-pages";
 import { useAddSheet } from "@/components/navigation/add-sheet-context";
 import { computeTrackerStats, groupByDay } from "@/lib/calculations/progress";
 import { computePace } from "@/lib/calculations/pace";
@@ -48,8 +48,12 @@ export default function TrackerDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useAuth();
-  const { trackers, entries, loading, sync, updateTracker, deleteTracker } = useData();
-  const entriesReady = useEnsureEntries(params.id);
+  const { trackers, entries, loading, sync, pendingCount, updateTracker, deleteTracker } = useData();
+  const activity = useHistoryPages({
+    userId: session?.user.id,
+    trackerId: params.id,
+    enabled: Boolean(session?.user.id && params.id),
+  });
   const { openAdd } = useAddSheet();
   const { toast } = useToast();
   const [editOpen, setEditOpen] = React.useState(false);
@@ -64,7 +68,23 @@ export default function TrackerDetailPage() {
   const stats = tracker ? computeTrackerStats(tracker, trackerEntries) : null;
   const pace = tracker ? computePace(tracker, trackerEntries) : null;
   const todayTarget = tracker ? computeTodayTarget(tracker, trackerEntries) : null;
-  const grouped = React.useMemo(() => groupByDay(trackerEntries), [trackerEntries]);
+  const grouped = React.useMemo(() => groupByDay(activity.entries), [activity.entries]);
+  const activityStamp = React.useRef<string | null>(null);
+  const totalsStamp = `${entries.length}:${entries.reduce((sum, row) => sum + row.amount, 0)}`;
+
+  React.useEffect(() => {
+    if (activity.loading) return;
+    const stamp = `${pendingCount}:${totalsStamp}`;
+    if (activityStamp.current === null) {
+      activityStamp.current = stamp;
+      return;
+    }
+    if (activityStamp.current === stamp) return;
+    activityStamp.current = stamp;
+    void activity.reload();
+    // Refresh activity after queued writes, corrections or deletes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCount, totalsStamp, activity.loading]);
 
   if (!tracker) {
     if (loading) {
@@ -88,17 +108,7 @@ export default function TrackerDetailPage() {
     );
   }
 
-  if (!entriesReady) {
-    if (sync === "offline") {
-      return (
-        <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">
-          <p className="text-base font-medium">This goal needs a connection.</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Full entry details load after the compact dashboard snapshot.
-          </p>
-        </div>
-      );
-    }
+  if (loading && !tracker) {
     return (
       <div className="space-y-4">
         <div className="clay-skeleton h-40 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
@@ -419,9 +429,20 @@ export default function TrackerDetailPage() {
           </div>
 
           {tab === "activity" && (
-            grouped.length === 0 ? (
+            activity.loading ? (
+              <div className="clay-skeleton h-40 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
+            ) : activity.error === "retry" ? (
+              <div className="clay-card rounded-3xl border border-border/60 bg-card p-6 text-center">
+                <p className="text-sm text-muted-foreground">Activity could not load.</p>
+                <button className="clay-chip mt-3 min-h-12 rounded-full px-5" onClick={() => void activity.reload()}>
+                  Try again
+                </button>
+              </div>
+            ) : grouped.length === 0 ? (
               <p className="clay-card rounded-3xl border border-border/60 bg-card p-6 text-center text-sm text-muted-foreground">
-                No entries yet. Add your first progress above.
+                {sync === "offline" || activity.fromCache
+                  ? "Activity details need a connection. Totals above still use the cached daily snapshot."
+                  : "No entries yet. Add your first progress above."}
               </p>
             ) : (
               <div className="space-y-4">
@@ -430,7 +451,7 @@ export default function TrackerDetailPage() {
                     <div className="mb-2 flex items-baseline justify-between">
                       <p className="text-sm font-medium">{formatRelativeDate(group.key)}</p>
                       <p className="text-xs tabular-nums text-muted-foreground">
-                        +{formatNumber(group.total)}
+                        +{formatNumber(activity.dayTotals.find((row) => row.date === group.key)?.total ?? group.total)}
                       </p>
                     </div>
                     <div className="space-y-1">
@@ -440,6 +461,15 @@ export default function TrackerDetailPage() {
                     </div>
                   </div>
                 ))}
+                {activity.hasMore && (
+                  <button
+                    className="clay-chip min-h-12 w-full rounded-full"
+                    onClick={() => activity.loadMore()}
+                    disabled={activity.loadingMore}
+                  >
+                    {activity.loadingMore ? "Loading older entries…" : "Load more"}
+                  </button>
+                )}
               </div>
             )
           )}

@@ -145,7 +145,10 @@ export function groupByDay(entries: ProgressEntry[]): DayGroup[] {
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
     .map(([key, list]) => ({
       key,
-      entries: [...list].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
+      entries: [...list].sort((a, b) => {
+        if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
+        return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+      }),
       total: sumAmount(list),
     }));
 }

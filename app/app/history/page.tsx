@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
+import { useAuth } from "@/components/auth/auth-context";
 import { useData } from "@/components/data/data-context";
-import { useEnsureEntries } from "@/components/data/use-ensure-entries";
+import { useHistoryPages } from "@/components/history/use-history-pages";
 import { groupByDay } from "@/lib/calculations/progress";
 import { formatNumber } from "@/lib/format";
 import { formatRelativeDate } from "@/lib/date-utils";
@@ -17,37 +18,83 @@ const TasbihCalendar = dynamic(
 
 type View = "timeline" | "calendar";
 
-/**
- * History — Phase 7.2 P0.4 Clay rebuild.
- *
- * Visual language changes:
- *   • Timeline / Calendar switch now uses the shared `Segmented`
- *     primitive so its Clay treatment (inset tray + raised active pill)
- *     matches the auth surface and Insights range picker exactly.
- *   • Goal filter chips use `.clay-chip` — larger touch area (≥40 px)
- *     and unmistakable selected state.
- *   • Each entry row sits in its own `.clay-list-row` pill instead of
- *     a single divided pillbox. Lighter shadow recipe (per the elevation
- *     model) so long scrolls don't get expensive.
- *   • Date-group headings stay as typography-only — the spec explicitly
- *     forbids wrapping every date in a card.
- */
+const FILTER_KEY = "tasbih-history-filter";
+const SCROLL_KEY = "tasbih-history-scroll";
+
 export default function HistoryPage() {
-  const { entries, trackers, sync } = useData();
-  const entriesReady = useEnsureEntries();
+  const { session } = useAuth();
+  const { trackers, entries, sync, pendingCount } = useData();
+  const userId = session?.user.id;
   const [filter, setFilter] = React.useState<string>("all");
   const [view, setView] = React.useState<View>("timeline");
+  const trackerId = filter === "all" ? undefined : filter;
+  const history = useHistoryPages({ userId, trackerId, enabled: Boolean(userId) });
+  const refreshStamp = React.useRef<string | null>(null);
+  const totalsStamp = `${entries.length}:${entries.reduce((sum, row) => sum + row.amount, 0)}`;
 
-  const filtered = React.useMemo(
-    () => (filter === "all" ? entries : entries.filter((e) => e.trackerId === filter)),
-    [entries, filter],
+  React.useEffect(() => {
+    if (!userId) return;
+    const saved = sessionStorage.getItem(`${FILTER_KEY}:${userId}`);
+    if (saved && (saved === "all" || trackers.some((tracker) => tracker.id === saved))) {
+      setFilter(saved);
+    } else {
+      setFilter("all");
+    }
+  }, [userId, trackers]);
+
+  React.useEffect(() => {
+    if (!userId) return;
+    sessionStorage.setItem(`${FILTER_KEY}:${userId}`, filter);
+  }, [filter, userId]);
+
+  React.useEffect(() => {
+    if (!userId) return;
+    const y = Number(sessionStorage.getItem(`${SCROLL_KEY}:${userId}`) || "0");
+    if (y > 0) window.scrollTo(0, y);
+    const onScroll = () => sessionStorage.setItem(`${SCROLL_KEY}:${userId}`, String(window.scrollY));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [history.loading, userId]);
+
+  React.useEffect(() => {
+    if (history.loading) return;
+    const stamp = `${pendingCount}:${totalsStamp}`;
+    if (refreshStamp.current === null) {
+      refreshStamp.current = stamp;
+      return;
+    }
+    if (refreshStamp.current === stamp) return;
+    refreshStamp.current = stamp;
+    void history.reload();
+    // Refresh after queued writes, corrections, deletes or restore reloads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCount, totalsStamp, history.loading]);
+
+  const groups = React.useMemo(() => groupByDay(history.entries), [history.entries]);
+  const dayTotalMap = React.useMemo(
+    () => new Map(history.dayTotals.map((row) => [row.date, row.total])),
+    [history.dayTotals],
   );
-  const [visibleDays, setVisibleDays] = React.useState(7);
-  const groups = React.useMemo(() => groupByDay(filtered), [filtered]);
   const trackerMap = React.useMemo(
     () => new Map(trackers.map((t) => [t.id, t])),
     [trackers],
   );
+  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !history.hasMore) return;
+    const observer = new IntersectionObserver(
+      (records) => {
+        if (records.some((record) => record.isIntersecting)) history.loadMore();
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+    // history.loadMore is recreated with the pager; depending on the stable flags is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history.hasMore, history.loadMore, history.loading]);
 
   return (
     <div className="space-y-6">
@@ -56,15 +103,23 @@ export default function HistoryPage() {
         <p className="mt-0.5 text-sm text-muted-foreground">
           Everything you&apos;ve recorded, day by day.
         </p>
+        {history.summary && (
+          <p className="mt-2 text-xs tabular-nums text-muted-foreground">
+            Today {formatNumber(history.summary.today)} · All time {formatNumber(history.summary.allTime)}
+            {history.fromCache ? " · cached on this device" : ""}
+          </p>
+        )}
+        {history.fromCache && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Showing History saved on this device. Connect to refresh the complete account.
+          </p>
+        )}
       </header>
 
       <Segmented<View>
         ariaLabel="Timeline or calendar"
         value={view}
         onChange={setView}
-        // Phase 7.2 P0.1 touch-target closure — lifted from md (44 px)
-        // to lg (52 px) so the History view switch meets the same
-        // audit as the Auth mode segmented.
         size="lg"
         options={[
           { value: "timeline", label: "Timeline" },
@@ -88,19 +143,24 @@ export default function HistoryPage() {
         </div>
       )}
 
-      {!entriesReady ? (
-        sync === "offline" ? (
-          <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">
-            <p className="text-base font-medium">History needs a connection.</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Full entry details load after the compact dashboard snapshot.
-            </p>
-          </div>
-        ) : (
-          <div className="clay-skeleton h-40 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
-        )
+      {history.loading ? (
+        <div className="clay-skeleton h-40 animate-pulse rounded-3xl bg-muted/40 motion-reduce:animate-none" />
+      ) : history.error === "offline" || (sync === "offline" && history.entries.length === 0) ? (
+        <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">
+          <p className="text-base font-medium">History needs a connection.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Recent pages load when you are online. Cached dashboard totals stay available offline.
+          </p>
+        </div>
+      ) : history.error === "retry" ? (
+        <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">
+          <p className="text-base font-medium">History could not load.</p>
+          <button className="clay-chip mt-4 min-h-12 rounded-full px-5" onClick={() => void history.reload()}>
+            Try again
+          </button>
+        </div>
       ) : view === "calendar" ? (
-        <TasbihCalendar trackerId={filter === "all" ? undefined : filter} />
+        <TasbihCalendar trackerId={trackerId} />
       ) : groups.length === 0 ? (
         <div className="clay-card clay-raised rounded-3xl border border-border/60 bg-card p-8 text-center">
           <p className="text-base font-medium">No progress recorded yet.</p>
@@ -110,12 +170,12 @@ export default function HistoryPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {groups.slice(0, visibleDays).map((g) => (
+          {groups.map((g) => (
             <section key={g.key}>
               <div className="mb-2 flex items-baseline justify-between px-1">
                 <h2 className="text-sm font-medium">{formatRelativeDate(g.key)}</h2>
                 <p className="text-xs tabular-nums text-muted-foreground">
-                  +{formatNumber(g.total)}
+                  +{formatNumber(dayTotalMap.get(g.key) ?? g.total)}
                 </p>
               </div>
               <ul className="space-y-2">
@@ -127,10 +187,17 @@ export default function HistoryPage() {
               </ul>
             </section>
           ))}
-          {groups.length > visibleDays && (
-            <button className="clay-chip min-h-12 w-full rounded-full" onClick={() => setVisibleDays(n => n + 7)}>
-              Show older days
-            </button>
+          {history.hasMore && (
+            <>
+              <div ref={sentinelRef} className="h-4" aria-hidden />
+              <button
+                className="clay-chip min-h-12 w-full rounded-full"
+                onClick={() => history.loadMore()}
+                disabled={history.loadingMore}
+              >
+                {history.loadingMore ? "Loading older entries…" : "Load more"}
+              </button>
+            </>
           )}
         </div>
       )}
@@ -150,9 +217,6 @@ function FilterChip({
   return (
     <button
       onClick={onClick}
-      // Larger comfortable touch target (~40 px) + `.clay-chip` for the
-      // raised pigmented tile look under Clay. Selected state is
-      // signalled with brand-tinted fill + weight, never color alone.
       data-active={active ? "true" : undefined}
       className={cn(
         "clay-chip shrink-0 snap-start rounded-full border px-4 py-2 text-xs font-medium transition-colors",

@@ -17,6 +17,8 @@ import {
   type ActivityMap,
 } from "./utils";
 import { CalendarDayDetails } from "./day-details";
+import { cloudRepositories } from "@/lib/data/cloud/cloud-repositories";
+import { mergeHistoryEntries } from "@/lib/history/page";
 
 /**
  * The single shared calendar primitive for both the Tracker Calendar tab and
@@ -61,6 +63,7 @@ export function TasbihCalendar({
   );
   const effectiveVariant: "tracker" | "history" = variant ?? (trackerId ? "tracker" : "history");
   const trackers = trackersProp ?? data.trackers;
+  const [dayEntries, setDayEntries] = React.useState(relevant);
 
   const [month, setMonth] = React.useState<Date>(() => {
     const d = new Date();
@@ -85,6 +88,39 @@ export function TasbihCalendar({
   const todayKey = React.useMemo(() => toKey(new Date()), []);
 
   const selectedKey = selected ? toKey(selected) : null;
+
+  React.useEffect(() => {
+    if (!selectedKey) {
+      setDayEntries([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        let cursor = null as { entryDate: string; createdAt: string; id: string } | null;
+        let rows: typeof relevant = [];
+        do {
+          const page = await cloudRepositories.listHistoryPage({
+            trackerId,
+            fromDate: selectedKey,
+            toDate: selectedKey,
+            cursor,
+            limit: 80,
+          });
+          rows = mergeHistoryEntries(rows, page.entries);
+          cursor = page.nextCursor;
+        } while (cursor);
+        if (!cancelled) setDayEntries(rows);
+      } catch {
+        if (!cancelled) {
+          setDayEntries(relevant.filter((entry) => entry.entryDate === selectedKey));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedKey, trackerId, relevant]);
 
   return (
     <div className={cn("w-full", className)}>
@@ -118,7 +154,7 @@ export function TasbihCalendar({
       {selectedKey && (
         <CalendarDayDetails
           dateKey={selectedKey}
-          entries={relevant}
+          entries={dayEntries}
           trackers={trackers}
           variant={effectiveVariant}
         />

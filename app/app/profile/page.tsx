@@ -16,7 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import { useData } from "@/components/data/data-context";
 import { exportBackupAction, importBackupAction, previewRestoreAction, type RestorePreview } from "@/lib/server/actions/backup-actions";
 import type { CloudBackupPayload } from "@/lib/server/actions/backup-schema";
-import { listQueue } from "@/lib/cache/local-cache";
+import { clearHistoryCache, listQueue } from "@/lib/cache/local-cache";
 import { formatNumber } from "@/lib/format";
 import { AppearanceSettings } from "@/components/appearance/appearance-settings";
 import { OwnerAccountGate } from "@/components/profile/owner-account-gate";
@@ -134,6 +134,7 @@ export default function ProfilePage() {
         return;
       }
       const result = await importBackupAction(pendingBackup);
+      await clearHistoryCache(session.user.id).catch(() => undefined);
       await reload({ force: true });
       toast({
         title: "Backup restored",

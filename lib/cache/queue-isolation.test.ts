@@ -30,6 +30,7 @@ describe("Offline queue account isolation (static source contract)", () => {
   it("DataContext still clears the outgoing user's cached snapshot", () => {
     const src = read("components/data/data-context.tsx");
     expect(src).toMatch(/clearSnapshot\(previous\)/);
+    expect(read("lib/cache/local-cache.ts")).toMatch(/clearHistoryCache\(userId\)/);
   });
 
   it("Delete-account path is the only place clearQueueForUser is invoked", () => {

@@ -1,4 +1,4 @@
-import type { ProgressEntry } from "@/lib/data/types";
+import type { DailyTotal, ProgressEntry } from "@/lib/data/types";
 import { toLocalDateKey } from "@/lib/date-utils";
 
 export type ActivityIntensity = "none" | "low" | "medium" | "high";
@@ -36,6 +36,41 @@ export function buildActivityMap(entries: ProgressEntry[]): ActivityMap {
   let max = 0;
   for (const v of totals.values()) if (v.total > max) max = v.total;
 
+  const map: ActivityMap = new Map();
+  for (const [key, v] of totals.entries()) {
+    map.set(key, {
+      dateKey: key,
+      total: v.total,
+      entryCount: v.entryCount,
+      trackerCount: v.trackers.size,
+      intensity: intensityFor(v.total, max),
+    });
+  }
+  return map;
+}
+
+export function buildActivityMapFromDaily(
+  dailyTotals: DailyTotal[],
+  trackerId?: string,
+): ActivityMap {
+  const totals = new Map<string, { total: number; entryCount: number; trackers: Set<string> }>();
+  for (const row of dailyTotals) {
+    if (trackerId && row.trackerId !== trackerId) continue;
+    const existing = totals.get(row.entryDate);
+    if (existing) {
+      existing.total += row.amount;
+      existing.entryCount += 1;
+      existing.trackers.add(row.trackerId);
+    } else {
+      totals.set(row.entryDate, {
+        total: row.amount,
+        entryCount: 1,
+        trackers: new Set([row.trackerId]),
+      });
+    }
+  }
+  let max = 0;
+  for (const v of totals.values()) if (v.total > max) max = v.total;
   const map: ActivityMap = new Map();
   for (const [key, v] of totals.entries()) {
     map.set(key, {

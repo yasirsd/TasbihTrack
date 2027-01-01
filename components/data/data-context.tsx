@@ -248,36 +248,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [userId, applyDashboard, markEntriesReady, service],
   );
 
-  const ensureEntries = React.useCallback(async (trackerId?: string) => {
-    if (!userId || entriesReadyRef.current || !isOnline()) return;
-    if (entriesLoadRef.current) await entriesLoadRef.current;
-    if (entriesReadyRef.current || (trackerId && readyTracker === trackerId)) return;
-    const version = dataVersion.current;
-    const run = (async () => {
-      const rows = await cloudRepositories.listEntries(trackerId);
-      if (rows.some(row => row.userId !== userId)) {
-        await service.init();
-        return;
-      }
-      if (version !== dataVersion.current || service.currentSession()?.user.id !== userId) return;
-      if (trackerId) {
-        commitEntries(prev => [...rows, ...prev.filter(e => e.trackerId !== trackerId)]);
-        setReadyTracker(trackerId);
-        return;
-      }
-      applyEntries(rows);
-      await writeSnapshot({
-        userId, trackers, entries: rows, dailyTotals, recentAmounts,
-        entriesReady: true, cachedAt: new Date().toISOString(),
-      });
-    })();
-    entriesLoadRef.current = run;
-    try {
-      await run;
-    } finally {
-      entriesLoadRef.current = null;
-    }
-  }, [userId, applyEntries, trackers, dailyTotals, recentAmounts, readyTracker, commitEntries, service]);
+  const ensureEntries = React.useCallback(async (_trackerId?: string) => {
+    // History and tracker detail now load bounded pages. Keep this callback so
+    // older call sites cannot trigger a full-account download.
+    return;
+  }, []);
 
   const flushQueue = React.useCallback(async (manual = false) => {
     if (!userId || !isOnline() || flushingRef.current) return;

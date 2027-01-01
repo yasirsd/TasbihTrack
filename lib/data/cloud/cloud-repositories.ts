@@ -11,6 +11,15 @@ import {
   updateTrackerAction,
 } from "@/lib/server/actions/tracker-actions";
 import {
+  historySummaryAction,
+  listHistoryPageAction,
+} from "@/lib/server/actions/history-actions";
+import type {
+  HistoryPageInput,
+  HistoryPageResult,
+  HistorySummary,
+} from "@/lib/history/page";
+import {
   createEntryAction,
   deleteEntryAction,
   updateEntryAction,
@@ -67,6 +76,17 @@ export const cloudRepositories = {
   },
   async listEntries(trackerId?: string): Promise<ProgressEntry[]> {
     return guarded(() => listEntriesAction(trackerId));
+  },
+  async listHistoryPage(input: HistoryPageInput = {}): Promise<HistoryPageResult> {
+    return guarded(() => listHistoryPageAction(input));
+  },
+  async historySummary(input: {
+    trackerId?: string;
+    today: string;
+    fromDate?: string;
+    toDate?: string;
+  }): Promise<HistorySummary> {
+    return guarded(() => historySummaryAction(input));
   },
   async createTracker(input: CreateTrackerInput): Promise<Tracker> {
     return guarded(() => createTrackerAction(input));

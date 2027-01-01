@@ -97,6 +97,50 @@ export async function clearSnapshot(userId: string): Promise<void> {
   try {
     const db = await getDb();
     await db.delete("cache", `snapshot:${userId}`);
+    await clearHistoryCache(userId);
+  } catch {
+    /* ignore */
+  }
+}
+
+export interface CachedHistoryPage {
+  userId: string;
+  trackerId: string | null;
+  entries: ProgressEntry[];
+  dayTotals: { date: string; total: number; count: number }[];
+  summary: { allTime: number; today: number } | null;
+  nextCursor: { entryDate: string; createdAt: string; id: string } | null;
+  cachedAt: string;
+}
+
+function historyCacheKey(userId: string, trackerId?: string | null): string {
+  return `history:${userId}:${trackerId || "all"}`;
+}
+
+export async function readHistoryCache(
+  userId: string,
+  trackerId?: string | null,
+): Promise<CachedHistoryPage | null> {
+  const value = (await get<CachedHistoryPage>(historyCacheKey(userId, trackerId))) ?? null;
+  if (!value || value.userId !== userId) return null;
+  if ((value.trackerId || null) !== (trackerId || null)) return null;
+  return value;
+}
+
+export async function writeHistoryCache(page: CachedHistoryPage): Promise<void> {
+  await put(historyCacheKey(page.userId, page.trackerId), page);
+}
+
+export async function clearHistoryCache(userId: string): Promise<void> {
+  try {
+    const db = await getDb();
+    const tx = db.transaction("cache", "readwrite");
+    const keys = await tx.store.getAllKeys();
+    const prefix = `history:${userId}:`;
+    for (const key of keys) {
+      if (String(key).startsWith(prefix)) void tx.store.delete(key);
+    }
+    await tx.done;
   } catch {
     /* ignore */
   }
@@ -113,7 +157,11 @@ export async function retainOnlySnapshot(activeUserId: () => string | null): Pro
     const keys = await tx.store.getAllKeys();
     const active = activeUserId();
     for (const key of keys) {
-      if (String(key).startsWith("snapshot:") && key !== `snapshot:${active}`) {
+      const name = String(key);
+      if (name.startsWith("snapshot:") && name !== `snapshot:${active}`) {
+        void tx.store.delete(key);
+      }
+      if (name.startsWith("history:") && (!active || !name.startsWith(`history:${active}:`))) {
         void tx.store.delete(key);
       }
     }

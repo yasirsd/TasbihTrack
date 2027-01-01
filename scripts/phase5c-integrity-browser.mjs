@@ -403,12 +403,27 @@ async function main() {
 
     await device.cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
     let holdNextAction = false;
+    let failHeldWrites = false;
     const held = [];
     device.cdp.on("Fetch.requestPaused", async (params) => {
       const action = params.request.headers["Next-Action"] || params.request.headers["next-action"];
-      if (holdNextAction && action) {
-        held.push(params.requestId);
-        return;
+      if ((holdNextAction || failHeldWrites) && action) {
+        let body = params.request.postData || "";
+        if (!body) {
+          try {
+            body = (await device.cdp.send("Fetch.getRequestPostData", { requestId: params.requestId })).postData || "";
+          } catch {}
+        }
+        // Hold or fail only queued progress writes. Restore preview is a
+        // separate server action; leaving a write paused would stall that queue.
+        if (body.includes("clientId")) {
+          if (failHeldWrites) {
+            await device.cdp.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Aborted" }).catch(() => undefined);
+            return;
+          }
+          held.push(params.requestId);
+          return;
+        }
       }
       await device.cdp.send("Fetch.continueRequest", { requestId: params.requestId }).catch(() => undefined);
     });
@@ -443,10 +458,10 @@ async function main() {
     await addProgress(device.cdp, 37);
     const pendingBeforeImport = await idb(device.cdp);
     await device.cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
-    holdNextAction = true;
+    failHeldWrites = true;
     held.length = 0;
     await setOffline(device.cdp, false);
-    await sleep(400);
+    await sleep(800);
     const backup = {
       version: 2,
       exportedAt: new Date().toISOString(),
@@ -465,41 +480,64 @@ async function main() {
     const backupPath = path.join(OUT, "import-fixture.json");
     fs.writeFileSync(backupPath, JSON.stringify(backup));
     await navigate(device.cdp, "/app/profile");
-    const fileNode = await device.cdp.send("DOM.getDocument");
-    const input = await device.cdp.send("DOM.querySelector", { nodeId: fileNode.root.nodeId, selector: 'input[type=file]' });
-    await device.cdp.send("DOM.setFileInputFiles", { nodeId: input.nodeId, files: [backupPath] });
+    await evaluate(device.cdp, `(() => {
+      const input = document.querySelector('input[type=file]');
+      const file = new File([${JSON.stringify(fs.readFileSync(backupPath, "utf8"))}], "backup.json", { type: "application/json" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
     await waitFor(device.cdp, has("Restore backup"), "restore dialog");
     await click(device.cdp, "Cancel");
     await sleep(400);
     const cancelled = await totals(userA);
     check("importCancelLeavesData", cancelled.n === afterRefresh.n && cancelled.total === afterRefresh.total, { afterRefresh, cancelled });
 
-    const fileNode2 = await device.cdp.send("DOM.getDocument");
-    const input2 = await device.cdp.send("DOM.querySelector", { nodeId: fileNode2.root.nodeId, selector: 'input[type=file]' });
-    await device.cdp.send("DOM.setFileInputFiles", { nodeId: input2.nodeId, files: [backupPath] });
+    await evaluate(device.cdp, `(() => {
+      const input = document.querySelector('input[type=file]');
+      const file = new File([${JSON.stringify(fs.readFileSync(backupPath, "utf8"))}], "backup.json", { type: "application/json" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
     await waitFor(device.cdp, has("Restore backup"), "restore dialog again");
-    await click(device.cdp, "Restore");
-    await sleep(1200);
+    await waitFor(device.cdp, has("unsynced entries"), "restore blocked copy");
+    const confirmDisabled = await evaluate(device.cdp, `([...document.querySelectorAll("button")].find(b => (b.textContent||"").includes("Confirm Restore"))||{}).disabled === true`);
+    await sleep(400);
     const blockedImport = await totals(userA);
     const blockedQueue = await idb(device.cdp);
     const blockedText = await evaluate(device.cdp, "document.body.innerText");
-    check("importRefusedWhilePendingWriteExists", blockedQueue.queue.some((item) => item.amount === 37) && /sync pending progress first/i.test(blockedText), {
+    check("importRefusedWhilePendingWriteExists", confirmDisabled && blockedQueue.queue.some((item) => item.amount === 37) && /unsynced entries/i.test(blockedText) && blockedImport.n === cancelled.n && blockedImport.total === cancelled.total, {
       blockedImport,
       queue: blockedQueue.queue.length,
+      confirmDisabled,
     });
+    await click(device.cdp, "Cancel");
+    failHeldWrites = false;
     holdNextAction = false;
     for (const requestId of held) {
       await device.cdp.send("Fetch.continueRequest", { requestId }).catch(() => undefined);
     }
     await device.cdp.send("Fetch.disable").catch(() => undefined);
+    await evaluate(device.cdp, `window.dispatchEvent(new Event("online"))`);
     await sleep(2500);
     const afterPendingSync = await idb(device.cdp);
     await navigate(device.cdp, "/app/profile");
-    const fileNodeRetry = await device.cdp.send("DOM.getDocument");
-    const inputRetry = await device.cdp.send("DOM.querySelector", { nodeId: fileNodeRetry.root.nodeId, selector: 'input[type=file]' });
-    await device.cdp.send("DOM.setFileInputFiles", { nodeId: inputRetry.nodeId, files: [backupPath] });
+    await evaluate(device.cdp, `(() => {
+      const input = document.querySelector('input[type=file]');
+      const file = new File([${JSON.stringify(fs.readFileSync(backupPath, "utf8"))}], "backup.json", { type: "application/json" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
     await waitFor(device.cdp, has("Restore backup"), "restore after sync");
-    await click(device.cdp, "Restore");
+    await click(device.cdp, "Confirm Restore");
     await sleep(1500);
     const afterImport = await totals(userA);
     const importQueue = await idb(device.cdp);
@@ -512,11 +550,17 @@ async function main() {
     const malformedPath = path.join(OUT, "malformed-backup.json");
     fs.writeFileSync(malformedPath, JSON.stringify({ version: 1, trackers: [], entries: [] }));
     await navigate(device.cdp, "/app/profile");
-    const fileNode3 = await device.cdp.send("DOM.getDocument");
-    const input3 = await device.cdp.send("DOM.querySelector", { nodeId: fileNode3.root.nodeId, selector: 'input[type=file]' });
-    await device.cdp.send("DOM.setFileInputFiles", { nodeId: input3.nodeId, files: [malformedPath] });
-    await waitFor(device.cdp, has("Restore backup"), "malformed restore dialog");
-    await click(device.cdp, "Restore");
+    await evaluate(device.cdp, `(() => {
+      const input = document.querySelector('input[type=file]');
+      const file = new File([${JSON.stringify(fs.readFileSync(malformedPath, "utf8"))}], "backup.json", { type: "application/json" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
+    await waitFor(device.cdp, has("Couldn't read file") + " || " + has("Invalid backup") + " || " + has("Restore backup"), "malformed restore dialog");
+    if (await evaluate(device.cdp, has("Restore backup"))) await click(device.cdp, "Confirm Restore");
     await sleep(800);
     const afterMalformed = await totals(userA);
     check("malformedBackupRejected", afterMalformed.total === 4, afterMalformed);
