@@ -172,6 +172,46 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setFailedCount(q.filter(item => !item.blocked && item.attempts >= MAX_QUEUE_ATTEMPTS).length);
   }, [userId]);
 
+  const overlayUnconfirmedPending = React.useCallback(async () => {
+    if (!userId) return;
+    const pending = await listQueue(userId).catch(() => []);
+    if (!pending.length) return;
+    let confirmed = new Set<string>();
+    if (isOnline()) {
+      try {
+        const summary = await cloudRepositories.historySummary({
+          today: todayKey(),
+          pendingIds: pending.map((item) => item.id).slice(0, 200),
+        });
+        confirmed = new Set(summary.confirmedPendingIds ?? []);
+      } catch {
+        confirmed = new Set();
+      }
+    }
+    for (const item of pending) {
+      if (confirmed.has(item.id) || entriesRef.current.some((entry) => entry.id === item.id)) continue;
+      setDailyTotals((prev) =>
+        applyDailyDelta(prev, item.trackerId, item.entryDate, item.amount),
+      );
+      commitEntries((prev) => {
+        if (prev.some((entry) => entry.id === item.id)) return prev;
+        return [
+          {
+            id: item.id,
+            userId,
+            trackerId: item.trackerId,
+            amount: item.amount,
+            entryDate: item.entryDate,
+            note: item.note,
+            createdAt: item.createdAt,
+            updatedAt: item.createdAt,
+          },
+          ...prev,
+        ];
+      });
+    }
+  }, [commitEntries, userId]);
+
   // Coalesced reload: at most one in-flight request; a rapid second call
   // reuses the running promise. A throttle skips redundant calls that come
   // within RELOAD_THROTTLE_MS of the last successful reload — this stops
@@ -216,6 +256,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           markEntriesReady(false);
           setReadyTracker(undefined);
           applyDashboard(snap.trackers, snap.dailyTotals, snap.recentAmounts);
+          await overlayUnconfirmedPending();
           lastReloadAtRef.current = Date.now();
           await writeSnapshot({
             userId,
@@ -245,7 +286,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         reloadInFlightRef.current = null;
       }
     },
-    [userId, applyDashboard, markEntriesReady, service],
+    [userId, applyDashboard, markEntriesReady, overlayUnconfirmedPending, service],
   );
 
   const ensureEntries = React.useCallback(async (_trackerId?: string) => {
@@ -292,30 +333,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (!isOnline() && (cached.entriesReady || (!cached.dailyTotals && cached.entries.length > 0))) {
           applyEntries(cached.entries);
         }
-        const pending = await listQueue(userId).catch(() => []);
+        await overlayUnconfirmedPending();
         if (cancelled) return;
-        for (const item of pending) {
-          if (entriesRef.current.some(e => e.id === item.id)) continue;
-          setDailyTotals((prev) =>
-            applyDailyDelta(prev, item.trackerId, item.entryDate, item.amount),
-          );
-          commitEntries((prev) => {
-            if (prev.some((entry) => entry.id === item.id)) return prev;
-            return [
-              {
-                id: item.id,
-                userId,
-                trackerId: item.trackerId,
-                amount: item.amount,
-                entryDate: item.entryDate,
-                note: item.note,
-                createdAt: item.createdAt,
-                updatedAt: item.createdAt,
-              },
-              ...prev,
-            ];
-          });
-        }
       }
       if (cancelled) return;
       await refreshPending();
@@ -326,7 +345,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, reload, applyDashboard, applyEntries, refreshPending, flushQueue, commitEntries]);
+  }, [userId, reload, applyDashboard, applyEntries, overlayUnconfirmedPending, refreshPending, flushQueue, commitEntries]);
 
   // Refresh + flush on tab focus / network reconnection.
   React.useEffect(() => {

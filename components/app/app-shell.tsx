@@ -47,21 +47,35 @@ function RecoveryGate() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useAuth();
+  const { session, loading, startupError, refresh } = useAuth();
   const router = useRouter();
   const [addOpen, setAddOpen] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [initialTrackerId, setInitialTrackerId] = React.useState<string | undefined>(undefined);
 
   React.useEffect(() => {
-    if (!loading && !session) router.replace("/");
-  }, [loading, session, router]);
+    if (!loading && !session && !startupError) router.replace("/");
+  }, [loading, session, startupError, router]);
 
   React.useEffect(() => {
     if (typeof window === "undefined" || !session) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("add") === "1") setAddOpen(true);
   }, [session]);
+
+  if (startupError && !session) {
+    return (
+      <div className="app-shell grid min-h-dvh place-items-center px-6 text-center">
+        <div className="space-y-3">
+          <p className="text-lg font-medium">Couldn&apos;t open your tracker.</p>
+          <p className="text-sm text-muted-foreground">Saved progress is still on this device.</p>
+          <button type="button" className="min-h-11 rounded-full border border-border px-4 text-sm" onClick={() => { refresh(); window.location.reload(); }}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || !session) {
     return (
@@ -91,12 +105,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SideRail onAdd={() => setAddOpen(true)} />
           <div className="lg:pl-72">
             <main className="mx-auto w-full max-w-3xl px-5 pb-32 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] lg:px-10 lg:pb-16 lg:pt-8 xl:max-w-4xl">
+              <div className="mb-3 flex flex-col items-center gap-2 empty:contents">
+                <OfflineIndicator />
+                <SyncIndicator />
+              </div>
               {children}
             </main>
           </div>
           <BottomNav onAdd={() => setAddOpen(true)} />
-          <OfflineIndicator />
-          <SyncIndicator />
           <RecoveryGate />
           <ImportLocalDialog />
           <CompleteProfileDialog />

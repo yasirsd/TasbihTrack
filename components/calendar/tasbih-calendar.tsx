@@ -18,7 +18,9 @@ import {
 } from "./utils";
 import { CalendarDayDetails } from "./day-details";
 import { cloudRepositories } from "@/lib/data/cloud/cloud-repositories";
-import { mergeHistoryEntries } from "@/lib/history/page";
+import { historyTimestamp, mergeHistoryEntries } from "@/lib/history/page";
+import { listQueue } from "@/lib/cache/local-cache";
+import { useAuth } from "@/components/auth/auth-context";
 
 /**
  * The single shared calendar primitive for both the Tracker Calendar tab and
@@ -55,6 +57,7 @@ export function TasbihCalendar({
   className,
 }: TasbihCalendarProps) {
   const data = useData();
+  const { session } = useAuth();
   const sourceEntries = entriesProp ?? data.entries;
   const relevant = React.useMemo(
     () =>
@@ -110,6 +113,26 @@ export function TasbihCalendar({
           rows = mergeHistoryEntries(rows, page.entries);
           cursor = page.nextCursor;
         } while (cursor);
+        const userId = session?.user.id;
+        if (userId) {
+          const pending = await listQueue(userId).catch(() => []);
+          const confirmed = new Set(rows.map((row) => row.id));
+          const extras = pending
+            .filter((item) => item.entryDate === selectedKey)
+            .filter((item) => !trackerId || item.trackerId === trackerId)
+            .filter((item) => !confirmed.has(item.id))
+            .map((item) => ({
+              id: item.id,
+              userId,
+              trackerId: item.trackerId,
+              amount: item.amount,
+              entryDate: item.entryDate,
+              note: item.note,
+              createdAt: historyTimestamp(item.createdAt),
+              updatedAt: historyTimestamp(item.createdAt),
+            }));
+          rows = mergeHistoryEntries(rows, extras);
+        }
         if (!cancelled) setDayEntries(rows);
       } catch {
         if (!cancelled) {
@@ -120,7 +143,7 @@ export function TasbihCalendar({
     return () => {
       cancelled = true;
     };
-  }, [selectedKey, trackerId, relevant]);
+  }, [selectedKey, trackerId, relevant, session?.user.id]);
 
   return (
     <div className={cn("w-full", className)}>

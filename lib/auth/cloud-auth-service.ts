@@ -50,7 +50,9 @@ function markLogout(pending: boolean) {
 }
 
 export class CloudAuthService implements AuthService {
-  constructor(private bootstrap?: AuthPublicUser | null) {}
+  constructor(private bootstrap?: AuthPublicUser | null) {
+    if (bootstrap) this.session = toSession(bootstrap);
+  }
 
   private session: AuthSession | null = null;
   private listeners = new Set<(s: AuthSession | null) => void>();
@@ -99,10 +101,11 @@ export class CloudAuthService implements AuthService {
       const user = initial === undefined ? (await currentUserAction()).user : initial;
       if (epoch !== this.sessionEpoch) return this.session;
       this.session = user ? toSession(user) : null;
-      if (this.session) await writeCachedSession(this.session).catch(() => undefined);
-      else await clearCachedSession().catch(() => undefined);
-      this.dropInactiveSnapshots();
       this.emit();
+      // Cache writes must not keep the authenticated shell on a loading screen.
+      if (this.session) void writeCachedSession(this.session).catch(() => undefined);
+      else void clearCachedSession().catch(() => undefined);
+      this.dropInactiveSnapshots();
     } catch {
       // A failed online request is never permission to restore a cached identity.
       if (epoch === this.sessionEpoch) {

@@ -106,6 +106,9 @@ export default function HistoryPage() {
         {history.summary && (
           <p className="mt-2 text-xs tabular-nums text-muted-foreground">
             Today {formatNumber(history.summary.today)} · All time {formatNumber(history.summary.allTime)}
+            {history.summary.pendingCount > 0
+              ? ` · includes ${history.summary.pendingCount} pending`
+              : ""}
             {history.fromCache ? " · cached on this device" : ""}
           </p>
         )}

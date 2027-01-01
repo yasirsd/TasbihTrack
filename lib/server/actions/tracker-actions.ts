@@ -4,7 +4,7 @@ import "server-only";
 import { packDaily, type PackedDaily } from "@/lib/calculations/packed-daily";
 import { query, queryOne, withTransaction } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/session";
-import { trackerFromRow, type TrackerRow, entryFromRow, type EntryRow, eventFromRow, type EventRow } from "@/lib/server/serializers";
+import { trackerFromRow, type TrackerRow, eventFromRow, type EventRow } from "@/lib/server/serializers";
 import { createTrackerSchema, updateTrackerSchema } from "@/lib/validation";
 import type {
   CreateTrackerInput,
@@ -32,18 +32,15 @@ export interface DashboardResult {
 
 export async function listTrackersAction(): Promise<ListResult> {
   const user = await requireUser();
-  const [t, e] = await Promise.all([
-    query<TrackerRow>(
-      `select * from trackers
-        where user_id = $1 and deleted_at is null
-        order by is_pinned desc, sort_order asc, created_at asc`,
-      [user.id],
-    ),
-    listEntryRows(user.id),
-  ]);
+  const t = await query<TrackerRow>(
+    `select * from trackers
+      where user_id = $1 and deleted_at is null
+      order by is_pinned desc, sort_order asc, created_at asc`,
+    [user.id],
+  );
   return {
     trackers: t.map(trackerFromRow),
-    entries: e.map(entryFromRow),
+    entries: [],
   };
 }
 
@@ -100,22 +97,6 @@ export async function listDashboardAction(): Promise<DashboardResult> {
       amounts,
     })),
   };
-}
-
-export async function listEntriesAction(trackerId?: string): Promise<ProgressEntry[]> {
-  const user = await requireUser();
-  const rows = await listEntryRows(user.id, trackerId);
-  return rows.map(entryFromRow);
-}
-
-async function listEntryRows(userId: string, trackerId?: string): Promise<EntryRow[]> {
-  return query<EntryRow>(
-    `select * from progress_entries
-      where user_id = $1 and deleted_at is null
-        ${trackerId === undefined ? "" : "and tracker_id = $2"}
-      order by entry_date desc, created_at desc`,
-    trackerId === undefined ? [userId] : [userId, trackerId],
-  );
 }
 
 function toDateKey(value: string | Date): string {

@@ -437,7 +437,7 @@ async function main() {
       date: synced[0]?.d,
       queuedDate: pending.entryDate,
     });
-    const flushCalls = device.actions.filter((a) => a.body.includes(pending.id)).length;
+    const flushCalls = device.actions.filter((a) => a.action === createAction.action && a.body.includes(pending.id)).length;
     check("singleFlushRequest", flushCalls === 1, { flushCalls });
 
     // A duplicate replay of the same UUID must remain a no-op.

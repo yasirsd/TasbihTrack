@@ -250,7 +250,12 @@ async function decodedPostBodies(cdp, requests) {
         url: post.url.replace(BASE, ""),
         encoded: post.encoded || 0,
         decoded: Buffer.byteLength(text, "utf8"),
-        looksLikeFullHistory: post.url.includes("/app/history") && text.includes("entryDate"),
+        looksLikeHistoryPage:
+          post.url.includes("/app/history") &&
+          (text.match(/"entryDate"/g) || []).length > 0 &&
+          (text.match(/"entryDate"/g) || []).length <= 80,
+        looksLikeFullHistory:
+          post.url.includes("/app/history") && (text.match(/"entryDate"/g) || []).length > 80,
         looksLikeDashboard: text.includes("dailyTotals") || text.includes("recentAmounts"),
       });
     } catch {
@@ -310,6 +315,12 @@ async function measureScenario(cdp, requests, fn) {
     posts,
     queries,
     fullHistoryFetched: posts.some((p) => p.looksLikeFullHistory) || queries.fullEntrySelects > 0,
+    historyPageDecoded: posts
+      .filter((p) => p.looksLikeHistoryPage)
+      .reduce((sum, p) => sum + (p.decoded || 0), 0),
+    historyRoutePostDecoded: posts
+      .filter((p) => String(p.url || "").includes("/app/history"))
+      .reduce((sum, p) => sum + (p.decoded || 0), 0),
   };
 }
 
@@ -441,7 +452,21 @@ async function main() {
             await cdp.send("Network.setBypassServiceWorker",{bypass:false});
             await cdp.send("Network.setCacheDisabled",{cacheDisabled:false});
             await navigate(cdp,BASE+"/app/dashboard");
-            await waitFrame(ready,"prime");
+            await waitFrame(ready,"prime").catch(async (error) => {
+              const state = await evaluate(cdp, `({
+                path:location.pathname,
+                readyState:document.readyState,
+                preparing:/Preparing your journey/.test(document.body?document.body.innerText:""),
+                recovery:/Couldn.t open your tracker/.test(document.body?document.body.innerText:""),
+                skeleton:!!document.querySelector(".clay-skeleton"),
+                goal1:(document.body?document.body.innerText:"").toLowerCase().includes("synthetic goal 1"),
+                addProgress:[...document.querySelectorAll("button")].some(b=>b.offsetWidth && !b.disabled && b.innerText.includes("Add Progress")),
+                text:(document.body?document.body.innerText:"").slice(0,280),
+                sw:!!(navigator.serviceWorker && navigator.serviceWorker.controller)
+              })`).catch((dumpError) => ({ dumpError: String(dumpError.message || dumpError) }));
+              console.error("prime-timeout", state);
+              throw error;
+            });
             await page("warm","/app/dashboard");
             if(i===0 && profile==="mobile" && username==="bench_large"){
               const shot = await cdp.send("Page.captureScreenshot",{format:"png"});

@@ -6,6 +6,8 @@ import {
   cursorFromEntry,
   mergeHistoryEntries,
   applyPendingDayTotals,
+  applyPendingSummary,
+  historyTimestamp,
 } from "./page";
 
 function entry(partial: Partial<ProgressEntry> & Pick<ProgressEntry, "id" | "entryDate" | "createdAt">): ProgressEntry {
@@ -19,6 +21,14 @@ function entry(partial: Partial<ProgressEntry> & Pick<ProgressEntry, "id" | "ent
 }
 
 describe("history page helpers", () => {
+  it("keeps microsecond cursor timestamps instead of truncating to milliseconds", () => {
+    expect(historyTimestamp("2026-12-27T07:23:40.529Z")).toBe("2026-12-27T07:23:40.529000Z");
+    expect(historyTimestamp("2026-12-27T07:23:40.529061Z")).toBe("2026-12-27T07:23:40.529061Z");
+    const earlier = entry({ id: "a", entryDate: "2026-12-27", createdAt: "2026-12-27T07:23:40.529061Z" });
+    const later = entry({ id: "b", entryDate: "2026-12-27", createdAt: "2026-12-27T07:23:40.529800Z" });
+    expect([earlier, later].sort(compareHistoryEntries).map((row) => row.id)).toEqual(["b", "a"]);
+  });
+
   it("orders identical timestamps by id descending", () => {
     const a = entry({ id: "a", entryDate: "2026-12-31", createdAt: "2026-12-31T10:00:00.000Z" });
     const b = entry({ id: "b", entryDate: "2026-12-31", createdAt: "2026-12-31T10:00:00.000Z" });
@@ -41,7 +51,7 @@ describe("history page helpers", () => {
     const last = entry({ id: "z", entryDate: "2024-02-29", createdAt: "2024-02-29T18:30:00.000Z" });
     expect(cursorFromEntry(last)).toEqual({
       entryDate: "2024-02-29",
-      createdAt: "2024-02-29T18:30:00.000Z",
+      createdAt: "2024-02-29T18:30:00.000000Z",
       id: "z",
     });
   });
@@ -63,5 +73,15 @@ describe("history page helpers", () => {
       new Set(["c1"]),
     );
     expect(totals).toEqual([{ date: "2026-12-31", total: 25, count: 3 }]);
+  });
+
+  it("adds unconfirmed pending amounts to History summary totals exactly once", () => {
+    const pending = [
+      entry({ id: "p1", entryDate: "2026-12-31", createdAt: "2026-12-31T12:00:00.000Z", amount: 9 }),
+      entry({ id: "c1", entryDate: "2026-12-31", createdAt: "2026-12-31T11:00:00.000Z", amount: 21 }),
+    ];
+    expect(
+      applyPendingSummary({ allTime: 21, today: 21 }, pending, new Set(["c1"]), "2026-12-31"),
+    ).toEqual({ allTime: 30, today: 30, pendingCount: 1 });
   });
 });

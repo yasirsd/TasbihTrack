@@ -7,6 +7,7 @@ import {
   HISTORY_DAY_TOTALS_SQL,
   HISTORY_PAGE_SQL,
   HISTORY_SUMMARY_SQL,
+  historyTimestamp,
 } from "./page";
 
 function loadDevelopmentEnv() {
@@ -135,7 +136,7 @@ describe("history pagination integration", () => {
       const last = rows.at(-1);
       cursor = {
         entryDate: dateKey(last.entry_date),
-        createdAt: new Date(last.created_at).toISOString(),
+        createdAt: historyTimestamp(String(last.created_at)),
         id: last.id,
       };
       if (rows.length < 3) break;
@@ -167,6 +168,32 @@ describe("history pagination integration", () => {
     const totals = await client.query(HISTORY_DAY_TOTALS_SQL, [userA, null, null, null, dates]);
     const today = totals.rows.find((row) => dateKey(row.entry_date) === "2026-12-31");
     expect(Number(today.total)).toBe(110);
+  });
+
+  it("does not skip rows whose timestamps differ only by microseconds", async () => {
+    const stamp = "2026-06-15T10:00:00.123456Z";
+    const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    for (const id of ids) {
+      await client.query(
+        `insert into progress_entries (id, user_id, tracker_id, amount, entry_date, created_at, updated_at)
+         values ($1,$2,$3,1,'2026-06-15',$4,$4)`,
+        [id, userA, trackerA, stamp],
+      );
+    }
+    const seen: string[] = [];
+    let cursor = null as { entryDate: string; createdAt: string; id: string } | null;
+    for (let i = 0; i < 20; i++) {
+      const rows = await page(userA, cursor, 1);
+      if (!rows.length) break;
+      seen.push(rows[0].id);
+      cursor = {
+        entryDate: dateKey(rows[0].entry_date),
+        createdAt: historyTimestamp(String(rows[0].created_at)),
+        id: rows[0].id,
+      };
+    }
+    for (const id of ids) expect(seen).toContain(id);
+    expect(new Set(seen).size).toBe(seen.length);
   });
 
   it("honours inclusive date filters across month and year boundaries", async () => {

@@ -27,7 +27,7 @@ export function OfflineIndicator() {
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
-          className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-4"
+          className="pointer-events-none flex w-full justify-center px-1"
         >
           <div className="clay-pill flex items-center gap-2 rounded-full border border-border/60 bg-card/95 px-3 py-1.5 text-xs text-muted-foreground shadow-lg backdrop-blur">
             <WifiOff className="h-3.5 w-3.5" />

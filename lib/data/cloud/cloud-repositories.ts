@@ -4,7 +4,6 @@ import {
   createTrackerAction,
   deleteTrackerAction,
   listDashboardAction,
-  listEntriesAction,
   listTrackersAction,
   reorderTrackersAction,
   trackerEventsAction,
@@ -74,9 +73,6 @@ export const cloudRepositories = {
     const snapshot = await guarded(() => listDashboardAction());
     return { ...snapshot, dailyTotals: unpackDaily(snapshot.dailyTotals) };
   },
-  async listEntries(trackerId?: string): Promise<ProgressEntry[]> {
-    return guarded(() => listEntriesAction(trackerId));
-  },
   async listHistoryPage(input: HistoryPageInput = {}): Promise<HistoryPageResult> {
     return guarded(() => listHistoryPageAction(input));
   },
@@ -85,6 +81,7 @@ export const cloudRepositories = {
     today: string;
     fromDate?: string;
     toDate?: string;
+    pendingIds?: string[];
   }): Promise<HistorySummary> {
     return guarded(() => historySummaryAction(input));
   },

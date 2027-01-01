@@ -119,6 +119,15 @@ async function runDatabaseBenchmarks() {
         order by entry_date desc, created_at desc`,
       [user.id],
     );
+    const historyPage = await timeQuery(
+      client,
+      `select id, user_id, tracker_id, amount, entry_date, note, created_at, updated_at
+         from progress_entries
+        where user_id = $1 and deleted_at is null
+        order by entry_date desc, created_at desc, id desc
+        limit 51`,
+      [user.id],
+    );
     const history = await timeQuery(
       client,
       `select entry_date, sum(amount)::bigint as total
@@ -182,6 +191,9 @@ async function runDatabaseBenchmarks() {
       dashboardDailyMs: Number(daily.ms.toFixed(2)),
       dashboardRecentMs: Number(recent.ms.toFixed(2)),
       historyMs: Number(history.ms.toFixed(2)),
+      historyPageMs: Number(historyPage.ms.toFixed(2)),
+      historyPageRows: historyPage.rowCount,
+      legacyFullHistoryRows: entries.rowCount,
       trackerDetailMs: Number(detail.ms.toFixed(2)),
       trackerCount: trackers.rowCount,
       entryCount: entries.rowCount,
@@ -324,7 +336,7 @@ async function main() {
   console.log("Isolated database benchmarks:");
   for (const row of db) {
     console.log(
-      `${row.user}: login=${row.loginLookupMs}ms session=${row.sessionLookupMs}ms dashboardFull=${(row.dashboardTrackersMs + row.dashboardEntriesMs).toFixed(2)}ms dashboardDaily=${row.dashboardDailyMs}ms dashboardRecent=${row.dashboardRecentMs}ms detail=${row.trackerDetailMs}ms history=${row.historyMs}ms queries=${row.queryCountForDashboard} payload=${row.payloadBytes}B unpackedRawSummary=${row.summaryBytes}B entries=${row.entryCount} dailyRows=${row.dailyCount}`,
+      `${row.user}: login=${row.loginLookupMs}ms session=${row.sessionLookupMs}ms dashboardFull=${(row.dashboardTrackersMs + row.dashboardEntriesMs).toFixed(2)}ms dashboardDaily=${row.dashboardDailyMs}ms dashboardRecent=${row.dashboardRecentMs}ms detail=${row.trackerDetailMs}ms historyPage=${row.historyPageMs}ms/${row.historyPageRows}rows legacyFullHistory=${row.historyMs}ms/${row.legacyFullHistoryRows}rows queries=${row.queryCountForDashboard} payload=${row.payloadBytes}B unpackedRawSummary=${row.summaryBytes}B entries=${row.entryCount} dailyRows=${row.dailyCount}`,
     );
   }
 
@@ -333,7 +345,7 @@ async function main() {
   console.log(`Synthetic login bcrypt compare: ok=${login.ok} ${login.ms}ms`);
   console.log(`Synthetic add-progress transaction: ${addMs}ms`);
   console.log("Session lookups per authenticated action remain 1 requireUser() call; dashboard currently performs multiple independent HTTP/session lookups.");
-  console.log("Dashboard startup now uses compact daily totals. Full entry rows load on history and tracker detail.");
+  console.log("Dashboard startup now uses compact daily totals. History and tracker detail load bounded pages. The unbounded entry query remains only as a labelled legacy reference.");
 
   try {
     const http = await runHttpBenchmarks();

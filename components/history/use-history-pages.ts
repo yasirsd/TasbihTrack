@@ -6,6 +6,8 @@ import { listQueue, readHistoryCache, writeHistoryCache } from "@/lib/cache/loca
 import type { ProgressEntry } from "@/lib/data/types";
 import {
   applyPendingDayTotals,
+  applyPendingSummary,
+  historyTimestamp,
   mergeHistoryEntries,
   type HistoryCursor,
   type HistoryDayTotal,
@@ -26,7 +28,7 @@ export function useHistoryPages(options: {
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fromCache, setFromCache] = React.useState(false);
-  const [summary, setSummary] = React.useState<{ allTime: number; today: number } | null>(null);
+  const [summary, setSummary] = React.useState<{ allTime: number; today: number; pendingCount: number } | null>(null);
   const generation = React.useRef(0);
   const inFlight = React.useRef(false);
   const cursorRef = React.useRef<HistoryCursor | null>(null);
@@ -34,7 +36,6 @@ export function useHistoryPages(options: {
   const serverDayTotalsRef = React.useRef<HistoryDayTotal[]>([]);
   const summaryRef = React.useRef<{ allTime: number; today: number } | null>(null);
   cursorRef.current = cursor;
-  summaryRef.current = summary;
 
   const pendingRows = React.useCallback(async () => {
     if (!userId) return [] as ProgressEntry[];
@@ -48,19 +49,28 @@ export function useHistoryPages(options: {
         amount: item.amount,
         entryDate: item.entryDate,
         note: item.note,
-        createdAt: item.createdAt,
-        updatedAt: item.createdAt,
+        createdAt: historyTimestamp(item.createdAt),
+        updatedAt: historyTimestamp(item.createdAt),
       }));
   }, [trackerId, userId]);
 
   const overlayPending = React.useCallback(
-    async (rows: ProgressEntry[], totals: HistoryDayTotal[]) => {
+    async (
+      rows: ProgressEntry[],
+      totals: HistoryDayTotal[],
+      confirmedSummary: { allTime: number; today: number } | null,
+      extraConfirmed: string[] = [],
+    ) => {
       const pending = await pendingRows();
-      const confirmed = new Set(rows.map((row) => row.id));
+      const confirmed = new Set([...rows.map((row) => row.id), ...extraConfirmed]);
       const extras = pending.filter((item) => !confirmed.has(item.id));
       return {
         entries: mergeHistoryEntries(rows, extras),
         dayTotals: applyPendingDayTotals(totals, pending, confirmed),
+        summary: confirmedSummary
+          ? applyPendingSummary(confirmedSummary, pending, confirmed, todayKey())
+          : null,
+        pending,
       };
     },
     [pendingRows],
@@ -105,13 +115,18 @@ export function useHistoryPages(options: {
         if (!online) {
           if (mode === "reset") {
             const cached = await readHistoryCache(userId, trackerId ?? null);
-            const overlaid = await overlayPending(cached?.entries ?? [], cached?.dayTotals ?? []);
+            const overlaid = await overlayPending(
+              cached?.entries ?? [],
+              cached?.dayTotals ?? [],
+              cached?.summary ?? null,
+            );
             if (version !== generation.current) return;
             setEntries(overlaid.entries);
             setDayTotals(overlaid.dayTotals);
             setCursor(cached?.nextCursor ?? null);
             setHasMore(false);
-            setSummary(cached?.summary ?? null);
+            summaryRef.current = cached?.summary ?? null;
+            setSummary(overlaid.summary);
             setFromCache(Boolean(cached));
             setError(overlaid.entries.length || cached ? null : "offline");
           }
@@ -137,38 +152,44 @@ export function useHistoryPages(options: {
           for (const row of page.dayTotals) map.set(row.date, row);
           return [...map.values()];
         })();
-        const overlaid = await overlayPending(mergedRows, mergedTotals);
+        let nextSummary = summaryRef.current;
+        let confirmedPendingIds: string[] = [];
+        if (mode === "reset") {
+          const pending = await pendingRows();
+          const totals = await cloudRepositories.historySummary({
+            trackerId,
+            today: todayKey(),
+            pendingIds: pending.map((row) => row.id),
+          });
+          if (version !== generation.current) return;
+          nextSummary = { allTime: totals.allTime, today: totals.today };
+          confirmedPendingIds = totals.confirmedPendingIds ?? [];
+        }
+        const overlaid = await overlayPending(mergedRows, mergedTotals, nextSummary, confirmedPendingIds);
         if (version !== generation.current) return;
         serverEntriesRef.current = mergedRows;
         serverDayTotalsRef.current = mergedTotals;
+        summaryRef.current = nextSummary;
         setEntries(overlaid.entries);
         setDayTotals(overlaid.dayTotals);
         setCursor(page.nextCursor);
         setHasMore(Boolean(page.nextCursor));
         setFromCache(false);
-        let nextSummary = summaryRef.current;
-        if (mode === "reset") {
-          const totals = await cloudRepositories.historySummary({
-            trackerId,
-            today: todayKey(),
-          });
-          if (version !== generation.current) return;
-          nextSummary = { allTime: totals.allTime, today: totals.today };
-          setSummary(nextSummary);
-        }
+        setSummary(overlaid.summary);
         setError(null);
         await persist(mergedRows, mergedTotals, page.nextCursor, nextSummary);
       } catch (err) {
         if (version !== generation.current) return;
         const cached = mode === "reset" ? await readHistoryCache(userId, trackerId ?? null) : null;
         if (cached) {
-          const overlaid = await overlayPending(cached.entries, cached.dayTotals);
+          const overlaid = await overlayPending(cached.entries, cached.dayTotals, cached.summary);
           if (version !== generation.current) return;
           setEntries(overlaid.entries);
           setDayTotals(overlaid.dayTotals);
           setCursor(cached.nextCursor);
           setHasMore(false);
-          setSummary(cached.summary);
+          summaryRef.current = cached.summary;
+          setSummary(overlaid.summary);
           setFromCache(true);
           setError(null);
           return;
@@ -187,7 +208,7 @@ export function useHistoryPages(options: {
         }
       }
     },
-    [enabled, overlayPending, persist, trackerId, userId],
+    [enabled, overlayPending, pendingRows, persist, trackerId, userId],
   );
 
   React.useEffect(() => {

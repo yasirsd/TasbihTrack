@@ -104,10 +104,20 @@ for (const user of users.rows) {
     ids.indexOf(row.trackerId), dates.indexOf(row.entryDate), row.amount,
   ])};
   const uniqueDates = new Set(mappedDaily.map((row) => row.entryDate)).size;
+  const historyPage = await client.query(
+    `select id, user_id, tracker_id, amount, entry_date, note, created_at, updated_at
+       from progress_entries
+      where user_id = $1 and deleted_at is null
+      order by entry_date desc, created_at desc, id desc
+      limit 51`,
+    [user.id],
+  );
   console.log(
     JSON.stringify({
       user: user.username_normalized,
       fullHistoryBytes: bytes({ trackers: trackers.rows, entries: entries.rows }),
+      historyPageBytes: bytes(historyPage.rows.slice(0, 50)),
+      historyPageRows: Math.min(50, historyPage.rowCount),
       dashboardBytes: bytes(dashboard),
       packedBytes: bytes({...dashboard,dailyTotals:packed}),
       packedDailyBytes: bytes(packed),

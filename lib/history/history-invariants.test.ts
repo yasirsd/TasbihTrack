@@ -11,6 +11,9 @@ describe("history performance invariants", () => {
     expect(read("app/app/history/page.tsx")).not.toMatch(/useEnsureEntries|listEntriesAction/);
     expect(read("app/app/tracker/[id]/page.tsx")).not.toMatch(/useEnsureEntries|listEntriesAction/);
     expect(read("components/data/data-context.tsx")).not.toMatch(/listEntries\(/);
+    expect(read("lib/server/actions/tracker-actions.ts")).not.toMatch(/listEntriesAction|listEntryRows/);
+    expect(read("lib/data/cloud/cloud-repositories.ts")).not.toMatch(/listEntries/);
+    expect(read("lib/server/actions/backup-actions.ts")).toMatch(/from progress_entries where user_id = \$1 and deleted_at is null/);
     expect(read("lib/server/actions/history-actions.ts")).toMatch(/limit \+ 1/);
     expect(read("lib/history/page.ts")).toMatch(/created_at desc, id desc/);
     expect(read("components/history/use-history-pages.ts")).toMatch(/readHistoryCache/);
@@ -22,5 +25,14 @@ describe("history performance invariants", () => {
     expect(read("lib/server/actions/tracker-actions.ts")).toMatch(/listDashboardAction/);
     expect(read("components/data/data-context.tsx")).toMatch(/listDashboard/);
     expect(read("app/app/dashboard/page.tsx")).not.toMatch(/listHistoryPage|useHistoryPages/);
+  });
+
+  it("keeps confirmed History summaries separate from pending overlays", () => {
+    const pager = read("components/history/use-history-pages.ts");
+    expect(pager).toMatch(/summaryRef\.current = nextSummary/);
+    expect(pager).not.toMatch(/summaryRef\.current = summary/);
+    expect(read("components/data/data-context.tsx")).toMatch(/overlayUnconfirmedPending/);
+    expect(read("components/app/app-shell.tsx")).toMatch(/Couldn&apos;t open your tracker/);
+    expect(read("components/app/app-shell.tsx")).not.toMatch(/fixed inset-x-0 top-3/);
   });
 });

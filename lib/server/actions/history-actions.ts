@@ -12,6 +12,7 @@ import {
   HISTORY_TRACKER_TOTALS_SQL,
   clampHistoryLimit,
   cursorFromEntry,
+  historyTimestamp,
   type HistoryCursor,
   type HistoryDayTotal,
   type HistoryPageInput,
@@ -39,6 +40,7 @@ const summarySchema = z.object({
   today: dateKeySchema,
   fromDate: dateKeySchema.optional(),
   toDate: dateKeySchema.optional(),
+  pendingIds: z.array(uuidSchema).max(200).optional(),
 });
 
 function dateKey(value: string | Date): string {
@@ -52,7 +54,8 @@ function dateKey(value: string | Date): string {
 }
 
 function iso(value: string | Date): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+  if (typeof value === "string" && value.length > 0) return historyTimestamp(value);
+  return historyTimestamp(value instanceof Date ? value.toISOString() : new Date(value).toISOString());
 }
 
 async function assertOwnedTracker(userId: string, trackerId?: string) {
@@ -119,6 +122,7 @@ export async function historySummaryAction(input: {
   today: string;
   fromDate?: string;
   toDate?: string;
+  pendingIds?: string[];
 }): Promise<HistorySummary> {
   const user = await requireUser();
   const parsed = summarySchema.parse(input);
@@ -140,6 +144,14 @@ export async function historySummaryAction(input: {
         HISTORY_TRACKER_TOTALS_SQL,
         [user.id, parsed.fromDate ?? null, parsed.toDate ?? null],
       );
+  const pendingIds = parsed.pendingIds ?? [];
+  const confirmedPending = pendingIds.length
+    ? await query<{ id: string }>(
+        `select id from progress_entries
+          where user_id = $1 and deleted_at is null and id = any($2::uuid[])`,
+        [user.id, pendingIds],
+      )
+    : [];
   return {
     allTime: Number(totals?.all_time ?? 0),
     today: Number(totals?.today ?? 0),
@@ -148,6 +160,7 @@ export async function historySummaryAction(input: {
       trackerId: row.tracker_id,
       total: Number(row.total),
     })),
+    confirmedPendingIds: confirmedPending.map((row) => row.id),
   };
 }
 
