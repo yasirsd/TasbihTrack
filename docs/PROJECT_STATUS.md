@@ -1,6 +1,6 @@
-# 1011 Tracker status · 30 December 2026
+# 1011 Tracker status · 1 January 2027
 
-**Phase 5C.1 data integrity and progress lifecycle refinements passed locally. Production remains unchanged.** Start with [the Phase 5C.1 review](PHASE5C1_INTEGRITY_REFINEMENTS.md), [standalone HTML](PHASE5C1_INTEGRITY_REFINEMENTS.html), [Phase 5C review](PHASE5C_DATA_INTEGRITY_REVIEW.md), [Phase 5B review](PHASE5B_SECURITY_REVIEW.md), [Phase 5A review](PHASE5A_SECURITY_REVIEW.md), [Phase 4B preflight](PHASE4B_RELEASE_PREFLIGHT.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
+**Phase 5D History optimization passed locally. Production remains unchanged.** Start with [the Phase 5D review](PHASE5D_PERFORMANCE_REVIEW.md), [standalone HTML](PHASE5D_PERFORMANCE_REVIEW.html), [Phase 5C.1 review](PHASE5C1_INTEGRITY_REFINEMENTS.md), [Phase 5C review](PHASE5C_DATA_INTEGRITY_REVIEW.md), [Phase 5B review](PHASE5B_SECURITY_REVIEW.md), [roadmap](ROADMAP.md) and [engineering guide](../AGENTS.md).
 
 | Phase | Verified position |
 | --- | --- |
@@ -14,6 +14,7 @@
 | 5 | Phase 5A patched safely remediable development advisories and closed logging, cookie and HSTS gaps. Phase 5B applied the owner password decision, upgraded Zod to 4.6.7 and Vitest to 4.1.12, and enforced a locally validated CSP. 348 tests passed. The 6-character minimum remains. |
 | 5C | Progress writes now persist their UUID before the network call. Restore waits for unsynced entries. Starting progress uses the device calendar date. 359 tests passed. |
 | 5C.1 | Paused and archived progress rules, deleted-goal recovery, correction reopen and restore preview passed locally. 379 tests passed. |
+| 5D | History uses bounded cursor pages. Large-account first page is about 14 KB. Four timing targets remain misses. 391 tests passed. |
 | 6 | Group requirements recorded. No implementation. |
 | 7 | Production release is live. Installed-device certification remains outstanding. |
 

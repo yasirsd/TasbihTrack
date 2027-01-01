@@ -13,7 +13,7 @@
 | 5B · Remaining security | Complete locally | PHASE5B_SECURITY_REVIEW.md records the owner password decision, Zod 4.6.7, Vitest 4.1.12, CSP enforcement and remaining advisories. |
 | 5C · Data integrity | Complete locally | PHASE5C_DATA_INTEGRITY_REVIEW.md records UUID durability, offline recovery, restore safeguards and the remaining owner decisions. |
 | 5C.1 · Integrity refinements | Complete locally | PHASE5C1_INTEGRITY_REFINEMENTS.md records paused and archived rules, deleted-goal recovery, correction reopen and restore preview. |
-| 5D · History optimization | Next | Reduce large-account History transfer without changing exact totals or offline replay. |
+| 5D · History optimization | Complete locally | PHASE5D_PERFORMANCE_REVIEW.md records bounded History pages, exact totals, offline cache limits and remaining timing misses. |
 | 6 · Group Tasbih | Deferred design | Separate private group permissions and contributions from personal trackers. Require owner approval before implementation. |
 | 7 · Production certification | Partial | Production schema, encrypted backup, isolated restore, deployment mapping and `bom1` region are verified. Installed-device matrix remains outstanding. |
 
