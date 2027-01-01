@@ -259,6 +259,7 @@ Disposable `p5d*`, `p5c*` and `p5c1*` accounts were removed after the probes. Be
 ## Local commits
 
 1. `024c8da` Load History in bounded pages while keeping exact totals.
+2. `a08826e` Record the Phase 5D History optimization and performance review.
 
 Production was not pushed.
 
