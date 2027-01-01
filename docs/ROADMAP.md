@@ -14,9 +14,14 @@
 | 5C · Data integrity | Complete locally | PHASE5C_DATA_INTEGRITY_REVIEW.md records UUID durability, offline recovery, restore safeguards and the remaining owner decisions. |
 | 5C.1 · Integrity refinements | Complete locally | PHASE5C1_INTEGRITY_REFINEMENTS.md records paused and archived rules, deleted-goal recovery, correction reopen and restore preview. |
 | 5D · History optimization | Complete locally | PHASE5D_PERFORMANCE_REVIEW.md records bounded History pages, exact totals, offline cache limits and remaining timing misses. |
+| 5E · Startup and regression | Complete locally | PHASE5E_REGRESSION_CERTIFICATION.md records startup reliability, mobile UI fixes, pagination verification and remaining timing misses. |
 | 6 · Group Tasbih | Deferred design | Separate private group permissions and contributions from personal trackers. Require owner approval before implementation. |
-| 7 · Production certification | Partial | Production schema, encrypted backup, isolated restore, deployment mapping and `bom1` region are verified. Installed-device matrix remains outstanding. |
+| 7 · Production certification | Partial | Production schema, encrypted backup, isolated restore, deployment mapping and `bom1` region are verified. Installed-device matrix remains outstanding. Production is still `abf9e4c` with migrations through `0005`. |
 
 ## Group Tasbih constraints
 
 Every registered user can create reusable private groups. Plan owner, admin and member roles, private invitations, multiple dated goals, equal or custom allocations and open contribution mode. Keep personal history private. Require consent for admin-assisted entries, idempotent concurrent submissions and automatic reconciliation. Show individual and group progress with mobile Clay UI, milestones, confetti and opt-in WhatsApp sharing. No group schema or actions have been added.
+
+## Next milestone
+
+Continue from `development/phase5-sync` using [NEW_COMPUTER_SETUP.md](NEW_COMPUTER_SETUP.md) and [DEVELOPMENT_HANDOFF.md](DEVELOPMENT_HANDOFF.md). Do not push GitHub `main` or start Group Tasbih without new owner authorization.

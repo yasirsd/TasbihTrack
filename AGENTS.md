@@ -4,10 +4,10 @@
 
 ## Recover before editing
 
-1. Read this file, docs/PROJECT_STATUS.md, docs/ROADMAP.md and the latest review. Check for nested guidance. Historical phase labels in source may predate this roadmap.
-2. Confirm the root, main branch, upstream and yasirsd/TasbihTrack origin. Record git status -sb, git diff, git diff --cached, git show-ref, git log, git reflog (including origin/main), git stash list and git worktree list before remote refresh. Use git ls-remote for read-only comparison.
+1. Read this file, docs/PROJECT_STATUS.md, docs/ROADMAP.md, docs/DEVELOPMENT_HANDOFF.md, docs/NEW_COMPUTER_SETUP.md and the latest review. Check for nested guidance. Historical phase labels in source may predate this roadmap.
+2. Confirm the root, current branch, upstream and yasirsd/TasbihTrack origin. Record git status -sb, git diff, git diff --cached, git show-ref, git log, git reflog (including origin/main), git stash list and git worktree list before remote refresh. Use git ls-remote for read-only comparison.
 3. Inspect ignored .local evidence, open ports, embedded Postgres and project Node processes. Preserve previous work and evidence before rerunning tools. Resolve unexplained history changes before writing. Never reset, clean, stash, overwrite, rewrite history or kill unrelated processes.
-4. Work on existing main only. No extra branches, worktrees or PRs. Make focused, tested local commits by explicit path. Leave unrelated files untouched. Never push, deploy, change dashboards, access production, run production SQL, purchase services or move infrastructure without new express authorization.
+4. Work on the existing local checkout. Do not create extra worktrees or pull requests. Make focused, tested local commits by explicit path. Leave unrelated files untouched. GitHub `main` is the production branch: pushing it deploys production. Development synchronization uses `development/phase5-sync`. Never push `main`, deploy, change dashboards, access production, run production SQL, purchase services or move infrastructure without new express authorization.
 
 ## Architecture and boundaries
 
